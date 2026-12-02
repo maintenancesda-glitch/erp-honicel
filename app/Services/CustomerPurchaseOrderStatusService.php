@@ -1,0 +1,293 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\CustomerPurchaseOrder;
+use App\Models\CustomerPurchaseOrderItem;
+use App\Models\DeliveryOrderItem;
+use App\Models\Product;
+use App\Models\SalesOrderItem;
+use App\Models\StockMovement;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Satu-satunya tempat rumus Status 1 (alokasi stok) dan Status 2 (eksekusi kirim).
+ *
+ * Status 1: FG      -> stok barang jadi mencukupi sisa order
+ *           PRODUKSI -> stok kurang, kekurangan masuk antrean PPIC
+ * Status 2: OPEN    -> qty terkirim < qty order
+ *           CLOSED  -> qty terkirim >= qty order
+ *
+ * Catatan: stok FG belum direservasi per PO. Bila beberapa PO OPEN berebut stok
+ * yang sama, status dihitung ulang setiap kali stok berubah (lihat observer).
+ */
+class CustomerPurchaseOrderStatusService
+{
+    /** Hitung ulang status seluruh item lalu agregasi ke header PO. */
+    public function sync(CustomerPurchaseOrder $purchaseOrder): CustomerPurchaseOrder
+    {
+        return DB::transaction(function () use ($purchaseOrder) {
+            $purchaseOrder->refresh()->load('items');
+
+            $allClosed = $purchaseOrder->items->isNotEmpty();
+            $hasShortage = false;
+            $hasStockAllocation = false;
+
+            foreach ($purchaseOrder->items as $item) {
+                $this->syncItem($item);
+
+                if ($item->fulfillment_status === 'OPEN') {
+                    $allClosed = false;
+                }
+
+                if ($item->fulfillment_status === 'OPEN') {
+                    $hasStockAllocation = true;
+                    if ($item->stock_status === 'PRODUKSI') {
+                        $hasShortage = true;
+                    }
+                }
+            }
+
+            $stockStatus = $allClosed
+                ? ($purchaseOrder->stock_status ?: 'FG') // pertahankan nilai historis saat CLOSED
+                : ($hasStockAllocation && $hasShortage ? 'PRODUKSI' : 'FG');
+
+            $purchaseOrder->forceFill([
+                'fulfillment_status' => $allClosed ? 'CLOSED' : 'OPEN',
+                'stock_status' => $stockStatus,
+            ])->saveQuietly();
+
+            return $purchaseOrder->refresh();
+        });
+    }
+
+    /** Hitung ulang satu item: qty terkirim, status, stok tersedia, kekurangan. */
+    public function syncItem(CustomerPurchaseOrderItem $item): CustomerPurchaseOrderItem
+    {
+        $ordered = (float) $item->quantity;
+        $delivered = $this->deliveredQuantityFor($item);
+        $remaining = max(0, $ordered - $delivered);
+        $isClosed = $ordered > 0 && $delivered >= $ordered;
+
+        $availableStock = $this->availableStockForItem($item);
+
+        $item->delivered_quantity = round($delivered, 4);
+        $item->fulfillment_status = $isClosed ? 'CLOSED' : 'OPEN';
+        $item->stock_available_qty = round($availableStock, 4);
+
+        if (! $isClosed || ! $item->stock_status) {
+            $item->stock_status = $availableStock + 0.0001 >= $remaining ? 'FG' : 'PRODUKSI';
+        }
+
+        $item->shortage_qty = $isClosed ? 0 : round(max(0, $remaining - $availableStock), 4);
+
+        $item->saveQuietly();
+
+        return $item;
+    }
+
+    /** Akumulasi qty dari seluruh Surat Jalan terbit yang tertaut ke item PO ini. */
+    public function deliveredQuantityFor(CustomerPurchaseOrderItem $item): float
+    {
+        $salesOrderItemIds = SalesOrderItem::query()
+            ->where('customer_purchase_order_item_id', $item->id)
+            ->pluck('id');
+
+        if ($salesOrderItemIds->isEmpty()) {
+            return 0.0;
+        }
+
+        return (float) DeliveryOrderItem::query()
+            ->whereIn('sales_order_item_id', $salesOrderItemIds)
+            ->whereHas('deliveryOrder', fn ($query) => $query->whereIn('status', ['SHIPPED', 'DELIVERED']))
+            ->sum('quantity');
+    }
+
+    /**
+     * Stok FG tersedia untuk item, sudah dikonversi ke satuan item PO.
+     * Spesifikasi (Kategori, Cell, Tebal, Panjang, Lebar) menentukan produk mana
+     * yang dihitung; produk yang satuannya tidak bisa dikonversi diabaikan (0).
+     */
+    public function availableStockForItem(CustomerPurchaseOrderItem $item): float
+    {
+        $spec = $item->toArray();
+
+        $total = $this->productsForItem($item)
+            ->sum(fn (Product $product) => $this->convertToItemUnit(
+                $product, $this->availableProductStock($product), $spec
+            ) ?? 0.0);
+
+        return round((float) $total, 4);
+    }
+
+    /** @return Collection<int, Product> */
+    public function productsForItem(CustomerPurchaseOrderItem $item): Collection
+    {
+        return $this->productsForSpec($item->toArray());
+    }
+
+    /** Produk yang cocok dengan spesifikasi item (dari model maupun state form). @return Collection<int, Product> */
+    public function productsForSpec(array $spec): Collection
+    {
+        if (! empty($spec['product_id'])) {
+            return Product::query()->whereKey($spec['product_id'])->get();
+        }
+
+        $query = Product::query()
+            ->where('category', $this->categoryForItemType((string) ($spec['item_type'] ?? '')))
+            ->where('is_active', true);
+
+        foreach (['thickness_mm', 'length_mm', 'width_mm'] as $column) {
+            if ((float) ($spec[$column] ?? 0) > 0) {
+                $query->where($column, (float) $spec[$column]);
+            }
+        }
+
+        if (! empty($spec['cell_code'])) {
+            $cell = config("honeycomb.cells.{$spec['cell_code']}");
+            if ($cell) {
+                $query->where('cell_size_mm', $cell['cell_size_mm']);
+            }
+        }
+
+        return $query->get();
+    }
+
+    /**
+     * Satuan yang seharusnya dipakai item: mengikuti produk yang dipilih, atau
+     * satu-satunya satuan dari produk yang cocok dengan spesifikasi.
+     */
+    public function expectedUnitForSpec(array $spec): ?string
+    {
+        $units = $this->productsForSpec($spec)
+            ->map(fn (Product $product) => $product->unit?->code)
+            ->filter()->unique();
+
+        return $units->count() === 1 ? $units->first() : null;
+    }
+
+    /**
+     * Pesan galat bila satuan item tidak sesuai spek/produk; null bila cocok.
+     * Dipakai form PO agar tidak ada item ber-satuan berbeda dengan stok FG-nya.
+     */
+    public function unitValidationMessage(array $spec): ?string
+    {
+        $itemUnit = $spec['unit'] ?? null;
+        if (blank($itemUnit)) {
+            return null;
+        }
+
+        $products = $this->productsForSpec($spec);
+        if ($products->isEmpty()) {
+            return null;
+        }
+
+        $units = $products->map(fn (Product $product) => $product->unit?->code)->filter()->unique();
+
+        if ($units->count() > 1) {
+            return 'Master produk dengan spesifikasi ini memakai satuan berbeda ('
+                .$units->implode(', ').'). Samakan satuan pada master produk terlebih dahulu.';
+        }
+
+        $expected = $units->first();
+
+        if ($expected && $expected !== $itemUnit) {
+            return "Satuan item harus {$expected}, mengikuti satuan produk dengan spesifikasi ini.";
+        }
+
+        return null;
+    }
+
+    /** Stok produk (satuan produk) dikonversi ke satuan item PO. */
+    public function convertToItemUnit(Product $product, float $qty, array $spec): ?float
+    {
+        return $this->convertQty(
+            $qty, $product->unit?->code, $spec['unit'] ?? null, $this->areaPerPieceM2($product, $spec)
+        );
+    }
+
+    /** Qty item PO dikonversi ke satuan produk (untuk ledger stok). */
+    public function convertToProductUnit(Product $product, float $qty, array $spec): ?float
+    {
+        return $this->convertQty(
+            $qty, $spec['unit'] ?? null, $product->unit?->code, $this->areaPerPieceM2($product, $spec)
+        );
+    }
+
+    /**
+     * Konversi satuan yang bisa diturunkan dari spesifikasi: PCS <-> M2 memakai
+     * luas per lembar (panjang x lebar). Satuan lain (SET, LAYER, PALLET) butuh
+     * isi per satuan yang tidak ada di spesifikasi, jadi dianggap tidak bisa.
+     */
+    private function convertQty(float $qty, ?string $fromUnit, ?string $toUnit, float $areaPerPcs): ?float
+    {
+        if ($qty == 0.0) {
+            return 0.0;
+        }
+
+        if (! $fromUnit || ! $toUnit || $fromUnit === $toUnit) {
+            return $qty;
+        }
+
+        $pair = [$fromUnit, $toUnit];
+        sort($pair);
+
+        if ($pair !== ['M2', 'PCS'] || $areaPerPcs <= 0) {
+            return null;
+        }
+
+        return $fromUnit === 'PCS' ? $qty * $areaPerPcs : $qty / $areaPerPcs;
+    }
+
+    /** Luas satu lembar (m2) dari dimensi item, fallback ke dimensi produk. */
+    private function areaPerPieceM2(Product $product, array $spec): float
+    {
+        $length = (float) ($spec['length_mm'] ?? 0) ?: (float) $product->length_mm;
+        $width = (float) ($spec['width_mm'] ?? 0) ?: (float) $product->width_mm;
+
+        if ($length <= 0 || $width <= 0) {
+            return 0.0;
+        }
+
+        return ($length * $width) / 1_000_000;
+    }
+
+    /** Saldo stok produk dari ledger stock_movements (single source of truth). */
+    public function availableProductStock(Product $product): float
+    {
+        $movements = StockMovement::query()
+            ->where('item_type', 'PRODUCT')
+            ->where('item_id', $product->id)
+            ->get(['type', 'qty']);
+
+        $balance = $movements->sum(fn (StockMovement $movement) => $movement->signedQty());
+
+        return max(0, round($balance, 4));
+    }
+
+    /** Sinkronkan seluruh PO OPEN (dipicu perubahan stok/produksi). */
+    public function syncOpenOrders(): int
+    {
+        $ids = CustomerPurchaseOrderItem::query()
+            ->where('fulfillment_status', 'OPEN')
+            ->distinct()
+            ->pluck('customer_purchase_order_id');
+
+        foreach (CustomerPurchaseOrder::query()->whereIn('id', $ids)->get() as $purchaseOrder) {
+            $this->sync($purchaseOrder);
+        }
+
+        return $ids->count();
+    }
+
+    public function categoryForItemType(string $itemType): string
+    {
+        return match ($itemType) {
+            'HONEYCOMB' => 'CORE',
+            'CNC' => 'DIE_CUT',
+            'SIKU' => 'EDGE_PROTECTOR',
+            default => 'BOARD',
+        };
+    }
+}

@@ -1,0 +1,681 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\CoreCellFactor;
+
+/**
+ * Mesin kalkulasi fisik honeycomb paper.
+ *
+ * Seluruh rumus diturunkan dari docs/legacy-prototype.html (Kalkulator Mesin ECK,
+ * Sheet 1-6): ekspansi geometri hexagonal (Bitzer / Gibson & Ashby), kebutuhan
+ * kertas & lem per stasiun, deteksi layer/palet, nested cutting, siku, serta
+ * jam mesin dan man-hours.
+ */
+class HoneycombCalculatorService
+{
+    private const PROCESS_NAMES = [
+        'ECK' => 'Mesin ECK (Core)',
+        'LAMINATING' => 'Mesin Laminating',
+        'CUTTING' => 'Potong Papan Kecil / CNC',
+        'ASSEMBLING' => 'Stasiun Assembling',
+        'ANGLEBOARD' => 'Mesin Siku (Angleboard)',
+    ];
+
+    public function __construct(private array $config = [])
+    {
+        $this->config = $config ?: config('honeycomb', []);
+    }
+
+    /**
+     * Hitung spesifikasi teknis satu produk.
+     *
+     * @param  array  $input  Dimensi, material, kuantitas & parameter simulasi.
+     */
+    public function calculate(array $input): array
+    {
+        $type = strtoupper($input['product_type'] ?? 'BOARD');
+        $isHoneycomb = in_array($type, ['CORE', 'HONEYCOMB'], true);
+        $isSiku = in_array($type, ['EDGE_PROTECTOR', 'ANGLEBOARD', 'SIKU'], true);
+        $isAssembling = in_array($type, ['PALLET', 'ASSEMBLING', 'DIE_CUT'], true);
+        $isLaminated = ! $isHoneycomb && ! $isSiku;
+
+        $sim = array_merge($this->config['sim_params'] ?? [], $input['sim'] ?? []);
+        $wastePercentage = (float) ($input['waste_percentage'] ?? $this->config['waste_percentage'] ?? 10);
+        $wasteRate = max(0, $wastePercentage) / 100;
+
+        $lengthMm = max(1, (float) ($input['length_mm'] ?? 1000));
+        $widthMm = max(1, (float) ($input['width_mm'] ?? 1000));
+        $thicknessMm = max(0.1, (float) ($input['thickness_mm'] ?? 20));
+        $rollWidthMm = max(100, (float) ($input['roll_width_mm'] ?? 1300));
+        $quantity = max(0, (float) ($input['quantity'] ?? 0));
+        $unit = strtoupper($input['unit'] ?? ($isHoneycomb ? 'M2' : ($isAssembling ? 'SET' : 'PCS')));
+        $componentPerSet = max(1, (float) ($input['component_per_set'] ?? 1));
+
+        $cell = $this->resolveCell($input);
+        $corePaper = $this->normalizePaper($input['core_paper'] ?? []);
+        $topPaper = $isHoneycomb || $isSiku
+            ? ['gsm' => 0.0, 'caliper_mm' => 0.0]
+            : $this->normalizePaper($input['top_paper'] ?? []);
+        $bottomPaper = $isHoneycomb || $isSiku
+            ? ['gsm' => 0.0, 'caliper_mm' => 0.0]
+            : $this->normalizePaper($input['bottom_paper'] ?? []);
+
+        $geometry = $this->geometry($cell, $corePaper, $rollWidthMm, $thicknessMm);
+
+        $targetAreaM2 = $this->targetArea(
+            $type, $unit, $quantity, $geometry['area_per_layer_m2'], $geometry['width_out_mm'],
+            $lengthMm, $widthMm, $thicknessMm
+        );
+
+        $layersExact = $geometry['area_per_layer_m2'] > 0
+            ? $targetAreaM2 / $geometry['area_per_layer_m2']
+            : 0.0;
+        $layersRounded = (int) ceil($layersExact);
+        $layersPerPallet = max(1, (int) floor(800 / max(1, $thicknessMm)));
+        $fullPallets = intdiv($layersRounded, $layersPerPallet);
+        $remainLayers = $layersRounded % $layersPerPallet;
+        $remainingQty = max(0, $quantity);
+
+        $areaPaperPerLayer = $geometry['strips_count'] * ($rollWidthMm / 1000) * ($thicknessMm / 1000);
+        $eckPaperNet = ($areaPaperPerLayer * $layersRounded * $corePaper['gsm']) / 1000;
+        $eckGlueNet = $eckPaperNet * (0.15 / 0.85);
+
+        $eckPaperGross = $eckPaperNet * (1 + $wasteRate);
+        $eckGlueGross = $eckGlueNet * (1 + $wasteRate);
+
+        // Compound waste laminating untuk produk papan (core dari ECK ikut terbuang 10% lagi).
+        $compoundMultiplier = $isLaminated ? (1 + $wasteRate) : 1.0;
+
+        // --- Stasiun Laminating ---
+        $lamPaperNet = 0.0;
+        $lamGlueNet = 0.0;
+        $lamPaperGross = 0.0;
+        $lamGlueGross = 0.0;
+        $lamLengthM = 0.0;
+        $lamSpeed = 0.0;
+        $lamHours = 0.0;
+
+        if ($isLaminated) {
+            $lamPaperNet = $targetAreaM2 * (($topPaper['gsm'] + $bottomPaper['gsm']) / 1000);
+            $lamPaperGross = $lamPaperNet * (1 + $wasteRate);
+            $lamGlueNet = ($eckPaperNet + $eckGlueNet) * 0.25;
+            $lamGlueGross = $lamGlueNet * (1 + $wasteRate);
+
+            $boardWidthM = $geometry['width_out_mm'] / 1000;
+            $lamLengthM = $boardWidthM > 0 ? ($targetAreaM2 / $boardWidthM) * (1 + $wasteRate) : 0;
+            $lamSpeed = round(max(
+                (float) $sim['lam_speed_min'],
+                min(
+                    (float) $sim['lam_speed_max'],
+                    (float) $sim['lam_speed_avg'] - ($thicknessMm - 20) * 0.15
+                )
+            ), 1);
+            $lamEffectiveCapacity = $lamSpeed * ((float) $sim['lam_eff'] / 100);
+            $lamHours = ($lamLengthM / max(0.1, $lamEffectiveCapacity)) / 60
+                / max(1, (float) $sim['lam_lines']);
+        }
+
+        // --- Stasiun Potong / CNC / Assembling ---
+        $cutting = [
+            'master_board_length_mm' => 2440,
+            'yield_per_master_board' => 1,
+            'master_boards_needed' => 0,
+            'knife_count' => 1,
+            'passes' => 1,
+            'offcut_width_mm' => 0,
+            'offcut_length_mm' => 0,
+            'offcut_area_m2' => 0.0,
+            'offcut_weight_kg' => 0.0,
+            'speed' => (float) $sim['pot_speed_base'],
+            'distance_m' => 0.0,
+            'hours_total' => 0.0,
+            'hours_wall' => 0.0,
+        ];
+        $assemblyHours = 0.0;
+        $assemblyGlueNet = 0.0;
+
+        if ($isAssembling && $remainingQty > 0) {
+            $cutting = $this->nestedCutting(
+                $type, $targetAreaM2, $quantity, $componentPerSet, $lengthMm, $widthMm,
+                $thicknessMm, $geometry['width_out_mm'], $wasteRate, $sim,
+                $eckPaperGross * $compoundMultiplier + $eckGlueGross * $compoundMultiplier + $lamPaperGross + $lamGlueGross
+            );
+
+            if ($type === 'PALLET' || $type === 'ASSEMBLING') {
+                $assemblyCapacityPerHour = (60 / max(0.5, (float) $sim['asm_time_per_set']))
+                    * max(1, (float) $sim['asm_lines'])
+                    * ((float) $sim['asm_eff'] / 100);
+                $assemblyHours = $quantity / max(0.1, $assemblyCapacityPerHour);
+                $assemblyGlueNet = ($eckPaperNet + $eckGlueNet) * 0.05;
+            }
+        }
+
+        // --- Stasiun Siku / Angleboard ---
+        $siku = [
+            'chip_width_mm' => 0.0,
+            'linear_width_mm' => 0.0,
+            'plies' => 0,
+            'chip_kg' => 0.0,
+            'skin_kg' => 0.0,
+            'glue_kg' => 0.0,
+            'length_m' => 0.0,
+            'speed' => 0.0,
+            'hours' => 0.0,
+        ];
+
+        if ($isSiku && $remainingQty > 0) {
+            $sides = $this->sikuMaterialWidths(
+                (float) ($input['side_a_mm'] ?? 50),
+                (float) ($input['side_b_mm'] ?? 50)
+            );
+            $lengthPerPcsM = $lengthMm / 1000;
+            $netLengthM = $lengthPerPcsM * $quantity;
+            $siku['length_m'] = $netLengthM * (1 + $wasteRate);
+            $siku['chip_width_mm'] = $sides['chip_mm'];
+            $siku['linear_width_mm'] = $sides['linear_mm'];
+
+            $chipPaper = $this->normalizePaper($input['core_paper'] ?? []);
+            $skinPaper = $this->normalizePaper($input['top_paper'] ?? []);
+            $glueLayerPerPly = 0.06;
+            $siku['plies'] = (int) max(1, round(
+                ($thicknessMm - $skinPaper['caliper_mm']) / ($chipPaper['caliper_mm'] + $glueLayerPerPly)
+            ));
+
+            $chipAreaM2 = ($sides['chip_mm'] / 1000) * $netLengthM * $siku['plies'];
+            $skinAreaM2 = ($sides['linear_mm'] / 1000) * $netLengthM;
+            $chipNet = ($chipAreaM2 * $chipPaper['gsm']) / 1000;
+            $skinNet = ($skinAreaM2 * $skinPaper['gsm']) / 1000;
+            $sikuGlueNet = ($chipNet + $skinNet) * (0.15 / 0.85);
+
+            $siku['chip_kg'] = $chipNet * (1 + $wasteRate);
+            $siku['skin_kg'] = $skinNet * (1 + $wasteRate);
+            $siku['glue_kg'] = $sikuGlueNet * (1 + $wasteRate);
+
+            $rawSikuSpeed = (float) $sim['siku_speed_min']
+                + (($lengthMm - 500) / (2000 - 500)) * ((float) $sim['siku_speed_max'] - (float) $sim['siku_speed_min'])
+                - max(0, $thicknessMm - 4.5) * 0.5;
+            $siku['speed'] = round(max(
+                (float) $sim['siku_speed_min'],
+                min((float) $sim['siku_speed_max'], $rawSikuSpeed)
+            ), 1);
+            $sikuCapacity = $siku['speed'] * ((float) $sim['siku_eff'] / 100);
+            $siku['hours'] = ($siku['length_m'] / max(0.1, $sikuCapacity)) / 60
+                / max(1, (float) $sim['siku_lines']);
+        }
+
+        // --- Rekap routing & SDM ---
+        $stations = [];
+        $prepHours = 0.25;
+
+        if (! $isSiku) {
+            $eckSpeed = $this->eckSpeed($thicknessMm, $corePaper['caliper_mm'], $sim);
+            $eckEffectiveCapacity = $eckSpeed * ((float) $sim['eck_eff'] / 100);
+            $totalPlies = (int) ceil($layersRounded * $geometry['strips_count'] * (1 + $wasteRate));
+            $totalCuts = (int) ceil($totalPlies / max(1, (float) $sim['eck_rolls']));
+            $eckHours = ($remainingQty <= 0 || $targetAreaM2 <= 0)
+                ? 0.0
+                : ($totalCuts / max(1.0, $eckEffectiveCapacity)) / 60;
+
+            $stations[] = $this->station('ECK', $eckHours + ($isHoneycomb ? $prepHours : $prepHours * 0.5), (int) $sim['eck_sdm'], 1.0, 1.0);
+        }
+
+        if ($isLaminated) {
+            $stations[] = $this->station('LAMINATING', $lamHours + $prepHours * 0.5, (int) $sim['lam_sdm'], 0.95, 0.90);
+        }
+
+        if ($isAssembling) {
+            $stations[] = $this->station('CUTTING', $cutting['hours_wall'] + $prepHours * 0.3, (int) $sim['pot_sdm'], 0.45, 0.40);
+        }
+
+        if ($type === 'PALLET' || $type === 'ASSEMBLING') {
+            $stations[] = $this->station('ASSEMBLING', $assemblyHours + $prepHours * 0.3, (int) $sim['asm_sdm'], 0.25, 0.15);
+        }
+
+        if ($isSiku) {
+            $stations[] = $this->station('ANGLEBOARD', $siku['hours'] + $prepHours, (int) $sim['siku_sdm'], 0.70, 0.65);
+        }
+
+        $totalLeadHours = array_sum(array_column($stations, 'hours'));
+        $totalManHours = array_sum(array_map(fn ($s) => $s['hours'] * $s['sdm'], $stations));
+
+        // --- Rekap material (net & bruto) ---
+        if ($isSiku) {
+            $coreNet = $siku['chip_kg'] / (1 + $wasteRate);
+            $skinNet = $siku['skin_kg'] / (1 + $wasteRate);
+            $glueNet = $siku['glue_kg'] / (1 + $wasteRate);
+            $coreGross = $siku['chip_kg'];
+            $skinGross = $siku['skin_kg'];
+            $glueGross = $siku['glue_kg'];
+        } else {
+            $coreNet = $eckPaperNet;
+            $coreGross = $eckPaperNet * (1 + $wasteRate) * $compoundMultiplier;
+            $skinNet = $lamPaperNet;
+            $skinGross = $lamPaperGross;
+            $glueNet = $eckGlueNet + $lamGlueNet + $assemblyGlueNet;
+            $glueGross = ($eckGlueNet * (1 + $wasteRate) * $compoundMultiplier)
+                + (($lamGlueNet + $assemblyGlueNet) * (1 + $wasteRate));
+        }
+
+        $totalNetFgKg = $coreNet + $skinNet + $glueNet;
+        $totalGrossMaterialKg = $coreGross + $skinGross + $glueGross;
+        $wasteKg = max(0, $totalGrossMaterialKg - $totalNetFgKg);
+        $offcutWeightKg = $isAssembling ? $cutting['offcut_weight_kg'] : 0.0;
+
+        $packing = $this->palletPacking([
+            'product_type' => $type,
+            'quantity' => $quantity,
+            'length_mm' => $lengthMm,
+            'width_mm' => $widthMm,
+            'thickness_mm' => $thicknessMm,
+            'side_a_mm' => (float) ($input['side_a_mm'] ?? 50),
+            'side_b_mm' => (float) ($input['side_b_mm'] ?? 50),
+            'unit' => $unit,
+        ]);
+
+        return [
+            'input' => [
+                'product_type' => $type,
+                'length_mm' => $lengthMm,
+                'width_mm' => $widthMm,
+                'thickness_mm' => $thicknessMm,
+                'roll_width_mm' => $rollWidthMm,
+                'quantity' => $quantity,
+                'unit' => $unit,
+                'component_per_set' => $componentPerSet,
+                'waste_percentage' => $wastePercentage,
+                'cell_code' => $cell['code'],
+                'cell_size_mm' => $cell['cell_size_mm'],
+            ],
+            'cell' => $cell,
+            'paper' => $corePaper,
+            'geometry' => $geometry,
+            'target_area_m2' => round($targetAreaM2, 4),
+            'layers_exact' => round($layersExact, 4),
+            'layers_rounded' => $layersRounded,
+            'layers_per_pallet' => $layersPerPallet,
+            'full_pallets' => $fullPallets,
+            'remaining_layers' => $remainLayers,
+            'pallet_status' => $remainLayers === 0
+                ? "{$fullPallets} palet pas (0 layer lebih)"
+                : "{$fullPallets} palet lebih {$remainLayers} layer",
+            'pallets_total' => max(1, (int) ceil($layersRounded / $layersPerPallet)),
+            'stack_height_mm' => round(min($layersRounded, $layersPerPallet) * $thicknessMm, 1),
+            'area_paper_per_layer_m2' => round($areaPaperPerLayer, 4),
+            'core_paper_net_kg' => round($coreNet, 4),
+            'skin_paper_net_kg' => round($skinNet, 4),
+            'glue_net_kg' => round($glueNet, 4),
+            'total_net_fg_kg' => round($totalNetFgKg, 4),
+            'core_paper_gross_kg' => round($coreGross, 4),
+            'skin_paper_gross_kg' => round($skinGross, 4),
+            'glue_gross_kg' => round($glueGross, 4),
+            'total_gross_material_kg' => round($totalGrossMaterialKg, 4),
+            'waste_kg' => round($wasteKg + $offcutWeightKg, 4),
+            'offcut_weight_kg' => round($offcutWeightKg, 4),
+            'eck' => [
+                'speed' => $eckSpeed ?? 0,
+                'total_plies' => $totalPlies ?? 0,
+                'total_cuts' => $totalCuts ?? 0,
+                'hours' => round($stations[0]['hours'] ?? 0, 4),
+            ],
+            'laminating' => [
+                'speed' => $lamSpeed,
+                'length_m' => round($lamLengthM, 2),
+                'paper_net_kg' => round($lamPaperNet, 4),
+                'paper_gross_kg' => round($lamPaperGross, 4),
+                'glue_net_kg' => round($lamGlueNet, 4),
+                'glue_gross_kg' => round($lamGlueGross, 4),
+                'hours' => round($lamHours, 4),
+            ],
+            'cutting' => $cutting,
+            'assembly' => [
+                'component_per_set' => $componentPerSet,
+                'hours' => round($assemblyHours, 4),
+                'glue_net_kg' => round($assemblyGlueNet, 4),
+            ],
+            'siku' => $siku,
+            'stations' => $stations,
+            'total_lead_hours' => round($totalLeadHours, 4),
+            'lead_days' => max(0.1, round($totalLeadHours / 8, 2)),
+            'total_man_hours' => round($totalManHours, 4),
+            'total_sdm' => array_sum(array_column($stations, 'sdm')),
+            'packing' => $packing,
+            'material_requirements' => $this->materialRequirements(
+                $isSiku, $coreGross, $skinGross, $glueGross
+            ),
+        ];
+    }
+
+    /** Daftar kebutuhan material (kg) untuk SPK. */
+    private function materialRequirements(bool $isSiku, float $core, float $skin, float $glue): array
+    {
+        $requirements = [
+            ['role' => 'CORE_PAPER', 'label' => $isSiku ? 'Kertas Chip' : 'Kertas Core/Medium', 'weight_kg' => round($core, 4)],
+        ];
+
+        if ($skin > 0) {
+            $requirements[] = ['role' => 'SKIN_PAPER', 'label' => 'Kertas Liner/Skin', 'weight_kg' => round($skin, 4)];
+        }
+
+        $requirements[] = ['role' => 'GLUE', 'label' => 'Lem', 'weight_kg' => round($glue, 4)];
+
+        return $requirements;
+    }
+
+    private function station(string $process, float $hours, int $sdm, float $opexFactor, float $capexFactor): array
+    {
+        return [
+            'process' => $process,
+            'name' => self::PROCESS_NAMES[$process] ?? $process,
+            'hours' => round(max(0, $hours), 4),
+            'sdm' => max(1, $sdm),
+            'opex_factor' => $opexFactor,
+            'capex_factor' => $capexFactor,
+        ];
+    }
+
+    private function geometry(array $cell, array $paper, float $rollWidthMm, float $thicknessMm): array
+    {
+        $kLoft = 1.15;
+        $caliper = $paper['caliper_mm'] > 0 ? $paper['caliper_mm'] : 0.225;
+        $thicknessUnexpanded = $caliper * $kLoft;
+        $alpha = deg2rad($cell['alpha_deg'] + $paper['d_alpha']);
+        $periodHalf = $cell['b_factor'] + $cell['f_factor'];
+        $expansionRatio = $periodHalf > 0
+            ? ($cell['b_factor'] + $cell['f_factor'] * cos($alpha)) / $periodHalf
+            : 1.0;
+
+        $widthOut = $rollWidthMm * $expansionRatio * ($paper['k_factor'] ?: 1);
+        $expansionFactorL = $thicknessUnexpanded > 0
+            ? ($cell['f_factor'] * sin($alpha)) / $thicknessUnexpanded
+            : 0.0;
+
+        return [
+            'effective_alpha_deg' => round($cell['alpha_deg'] + $paper['d_alpha'], 2),
+            'expansion_ratio' => round($expansionRatio, 4),
+            'width_out_mm' => round($widthOut, 2),
+            'width_out_rounded_mm' => (int) round($widthOut),
+            'shrink_pct' => round((($rollWidthMm - $widthOut) / $rollWidthMm) * 100, 2),
+            'strips_count' => round(1000 / max(0.0001, $thicknessUnexpanded), 2),
+            'expansion_factor_l' => round($expansionFactorL, 4),
+            'cut_length_m' => round($expansionFactorL, 4),
+            'area_per_layer_m2' => round(($widthOut / 1000) * $expansionFactorL, 4),
+            'target_thickness_mm' => $thicknessMm,
+        ];
+    }
+
+    private function eckSpeed(float $thicknessMm, float $caliperMm, array $sim): float
+    {
+        $raw = (float) $sim['eck_speed_avg']
+            - ($thicknessMm - 20) * 4
+            - (($caliperMm ?: 0.225) - 0.225) * 200;
+
+        return round(max((float) $sim['eck_speed_min'], min((float) $sim['eck_speed_max'], $raw)));
+    }
+
+    private function targetArea(
+        string $type, string $unit, float $quantity, float $areaPerLayer,
+        float $widthOutMm, float $lengthMm, float $widthMm, float $thicknessMm
+    ): float {
+        if ($quantity <= 0) {
+            return 0.0;
+        }
+
+        $boardArea = ($lengthMm / 1000) * ($widthMm / 1000);
+
+        return match (true) {
+            $type === 'CORE' => match ($unit) {
+                'METER' => $quantity * ($widthOutMm / 1000),
+                'LAYER' => $quantity * $areaPerLayer,
+                'PALLET' => $quantity * max(1, (int) floor(800 / max(1, $thicknessMm))) * $areaPerLayer,
+                default => $quantity,
+            },
+            in_array($type, ['BOARD', 'PALLET', 'DIE_CUT', 'EDGE_PROTECTOR'], true) => match ($unit) {
+                'METER' => $quantity * ($lengthMm / 1000),
+                'PALLET' => $boardArea * $quantity * max(1, (int) floor(1000 / max(1, $thicknessMm))),
+                default => $boardArea * $quantity,
+            },
+            default => $quantity,
+        };
+    }
+
+    private function nestedCutting(
+        string $type, float $targetAreaM2, float $quantity, float $componentPerSet,
+        float $lengthMm, float $widthMm, float $thicknessMm, float $widthOutMm,
+        float $wasteRate, array $sim, float $totalMaterialKg
+    ): array {
+        $qtyCut = ($type === 'PALLET' || $type === 'ASSEMBLING')
+            ? $quantity * $componentPerSet
+            : $quantity;
+        $pieceLength = $lengthMm;
+        $pieceWidth = $widthMm;
+        $wasteRate = $wasteRate ?: 0.10;
+
+        $lanesW = (int) floor($widthOutMm / $pieceWidth);
+        $lanesL = (int) floor($widthOutMm / $pieceLength);
+        $orientationNormal = ($lanesW * $pieceWidth) >= ($lanesL * $pieceLength);
+        $across = $orientationNormal ? $pieceWidth : $pieceLength;
+        $along = $orientationNormal ? $pieceLength : $pieceWidth;
+        $colsAcross = max(1, (int) floor($widthOutMm / max(1, $across)));
+
+        $minLam = 1200;
+        $maxLam = 3600;
+        $targetLam = 2440;
+        $rowsTarget = max((int) ceil($minLam / $along), (int) round($targetLam / $along));
+        $rowsAlong = max(1, min((int) floor($maxLam / max(1, $along)), $rowsTarget));
+
+        $masterBoardLength = $rowsAlong * $along;
+        $yield = max(1, $colsAcross * $rowsAlong);
+        $masterBoardsNeeded = (int) ceil(($qtyCut / $yield) * (1 + $wasteRate));
+
+        $cutsAcross = max(0, $colsAcross - 1);
+        $cutsAlong = max(0, $rowsAlong - 1);
+        $maxKnives = 9;
+        $knives = (int) min($maxKnives, max(1, max($cutsAcross, $cutsAlong)));
+        $passAcross = $cutsAcross > 0 ? (int) ceil($cutsAcross / $knives) : 0;
+        $passAlong = $cutsAlong > 0 ? (int) ceil($cutsAlong / $knives) : 0;
+        $passes = max(1, $passAcross + $passAlong);
+
+        $distanceM = $masterBoardsNeeded * (
+            ($passAcross * ($masterBoardLength / 1000)) + ($passAlong * ($widthOutMm / 1000))
+        );
+
+        $speed = round(max(6, min(25,
+            (float) $sim['pot_speed_base'] - ($knives - 1) * 0.4 - max(0, $thicknessMm - 20) * 0.15
+        )), 1);
+        $effectiveCapacity = $speed * ((float) $sim['pot_eff'] / 100);
+        $handlingMinutes = $masterBoardsNeeded * (float) $sim['pot_handling'];
+        $hoursTotal = (($distanceM / max(0.1, $effectiveCapacity)) + $handlingMinutes) / 60;
+        $hoursWall = $hoursTotal / max(1, (float) $sim['pot_machines']);
+
+        $offcutWidth = max(0, (int) round($widthOutMm - $colsAcross * $across));
+        $offcutLength = max(0, (int) round($masterBoardLength - $rowsAlong * $along));
+        $masterArea = ($masterBoardLength / 1000) * ($widthOutMm / 1000);
+        $usedArea = $yield * ($lengthMm / 1000) * ($widthMm / 1000);
+        $offcutArea = round($masterBoardsNeeded * max(0, $masterArea - $usedArea), 2);
+        $offcutWeight = ($masterBoardsNeeded > 0 && $masterArea > 0 && $targetAreaM2 > 0)
+            ? round($offcutArea * ($totalMaterialKg / ($masterBoardsNeeded * $masterArea)))
+            : 0.0;
+
+        return [
+            'master_board_length_mm' => $masterBoardLength,
+            'yield_per_master_board' => $yield,
+            'master_boards_needed' => $masterBoardsNeeded,
+            'knife_count' => $knives,
+            'passes' => $passes,
+            'offcut_width_mm' => $offcutWidth,
+            'offcut_length_mm' => $offcutLength,
+            'offcut_area_m2' => $offcutArea,
+            'offcut_weight_kg' => $offcutWeight,
+            'speed' => $speed,
+            'distance_m' => round($distanceM),
+            'hours_total' => round($hoursTotal, 4),
+            'hours_wall' => round($hoursWall, 4),
+        ];
+    }
+
+    /** @return array{chip_mm: float, linear_mm: float} */
+    public function sikuMaterialWidths(float $sideA, float $sideB): array
+    {
+        $a = max(1, $sideA);
+        $b = max(1, $sideB);
+
+        foreach ($this->config['siku_widths'] ?? [] as $row) {
+            if (($row['a'] == $a && $row['b'] == $b) || ($row['a'] == $b && $row['b'] == $a)) {
+                return ['chip_mm' => (float) $row['chip'], 'linear_mm' => (float) $row['linear']];
+            }
+        }
+
+        $sum = $a + $b;
+
+        return [
+            'chip_mm' => (float) max(10, ($sum % 10 === 0 && (($sum / 10) % 2 === 0)) ? ($sum - 8) : ($sum - 10)),
+            'linear_mm' => (float) round(2 * $sum),
+        ];
+    }
+
+    /** Packing standar: palet 1200 x 1000 mm (max 1000 mm), ECK max 800 mm. */
+    public function palletPacking(array $input): array
+    {
+        $type = strtoupper($input['product_type'] ?? 'BOARD');
+        $qty = max(0, (float) ($input['quantity'] ?? 0));
+        $pallet = $this->config['pallet'] ?? [];
+        $palletLength = (float) ($pallet['length_mm'] ?? 1200);
+        $palletWidth = (float) ($pallet['width_mm'] ?? 1000);
+        $maxHeight = (float) ($pallet['max_height_mm'] ?? 1000);
+
+        if ($type === 'CORE') {
+            $thickness = max(1, (float) ($input['thickness_mm'] ?? 18.5));
+            $maxLayers = max(1, (int) floor(($pallet['eck_max_height_mm'] ?? 800) / $thickness));
+            $layers = (int) ceil($qty);
+            $full = intdiv($layers, $maxLayers);
+            $remain = $layers % $maxLayers;
+            $total = $layers > 0 ? (int) ceil($layers / $maxLayers) : 0;
+            $height = round(min($layers, $maxLayers) * $thickness, 1);
+
+            return [
+                'pallet_size' => 'Standard Palet ECK (Max H 800 mm)',
+                'columns_per_layer' => 1,
+                'max_layers' => $maxLayers,
+                'max_per_pallet' => $maxLayers,
+                'full_pallets' => $full,
+                'remaining_units' => $remain,
+                'total_pallets' => $total,
+                'height_actual_mm' => $height,
+                'max_height_mm' => 800,
+                'is_oversize' => false,
+                'unit_label' => 'layer',
+                'status' => $layers === 0 ? '0 palet' : ($remain === 0
+                    ? "{$full} palet pas (0 layer lebih)"
+                    : "{$full} palet lebih {$remain} layer"),
+            ];
+        }
+
+        $length = max(1, (float) ($input['length_mm'] ?? 1000));
+        $width = max(1, (float) ($input['width_mm'] ?? 1000));
+        $thickness = max(0.5, (float) ($input['thickness_mm'] ?? 20));
+        $unitLabel = strtoupper($input['unit'] ?? 'PCS') === 'SET' ? 'Set' : 'Pcs';
+
+        if ($type === 'EDGE_PROTECTOR') {
+            $sideA = max(1, (float) ($input['side_a_mm'] ?? 50));
+            $sideB = max(1, (float) ($input['side_b_mm'] ?? 50));
+            $width = max($sideA, $sideB);
+            $thickness = max(1, $thickness * 1.35);
+            $unitLabel = 'Pcs';
+        }
+
+        $option1 = (int) floor($palletLength / $length) * (int) floor($palletWidth / $width);
+        $option2 = (int) floor($palletLength / $width) * (int) floor($palletWidth / $length);
+        $columns = max($option1, $option2);
+        $isOversize = $columns === 0;
+        $effectiveColumns = $isOversize ? 1 : $columns;
+
+        $maxLayers = max(1, (int) floor($maxHeight / $thickness));
+        $maxPerPallet = max(1, $effectiveColumns * $maxLayers);
+
+        $qtyInt = (int) ceil($qty);
+        $full = intdiv($qtyInt, $maxPerPallet);
+        $remain = $qtyInt % $maxPerPallet;
+        $total = $qtyInt > 0 ? (int) ceil($qtyInt / $maxPerPallet) : 0;
+        $layersNeeded = $qtyInt > 0
+            ? min($maxLayers, (int) ceil(min($qtyInt, $maxPerPallet) / $effectiveColumns))
+            : 0;
+
+        return [
+            'pallet_size' => $isOversize ? 'Palet Panjang/Besar (Batas Tinggi 1000 mm)' : '1200 x 1000 x 1000 mm',
+            'columns_per_layer' => $effectiveColumns,
+            'max_layers' => $maxLayers,
+            'max_per_pallet' => $maxPerPallet,
+            'full_pallets' => $full,
+            'remaining_units' => $remain,
+            'total_pallets' => $total,
+            'height_actual_mm' => round($layersNeeded * $thickness, 1),
+            'max_height_mm' => $maxHeight,
+            'is_oversize' => $isOversize,
+            'unit_label' => $unitLabel,
+            'status' => $qtyInt <= 0
+                ? "0 palet (isi {$maxPerPallet} {$unitLabel}/palet)"
+                : ($remain === 0
+                    ? "{$full} palet pas (0 {$unitLabel} lebih)"
+                    : "{$full} palet lebih {$remain} {$unitLabel}"),
+        ];
+    }
+
+    /** Resolusi cell: input array -> tabel core_cell_factors -> config. */
+    public function resolveCell(array $input): array
+    {
+        $code = $input['cell_code'] ?? null;
+        $size = isset($input['cell_size_mm']) ? (float) $input['cell_size_mm'] : null;
+
+        if ($code) {
+            try {
+                $factor = CoreCellFactor::query()->where('code', $code)->first();
+                if ($factor) {
+                    return [
+                        'code' => $factor->code,
+                        'cell_size_mm' => (float) $factor->cell_size_mm,
+                        'b_factor' => (float) $factor->b_factor,
+                        'f_factor' => (float) $factor->f_factor,
+                        'alpha_deg' => (float) $factor->alpha_deg,
+                        'pipe_label' => $factor->pipe_label,
+                    ];
+                }
+            } catch (\Throwable) {
+                // Tabel belum tersedia (mis. saat unit test murni) -> pakai config.
+            }
+        }
+
+        $cells = $this->config['cells'] ?? [];
+        $fallback = $cells[$code] ?? null;
+
+        if (! $fallback && $size) {
+            $fallback = collect($cells)->first(
+                fn ($cell) => abs((float) $cell['cell_size_mm'] - $size) < 0.01
+            );
+        }
+
+        $fallback ??= $cells['BL'] ?? [
+            'code' => 'BL', 'cell_size_mm' => 15, 'b' => 6.66, 'f' => 10.31,
+            'alpha' => 59.5, 'pipe' => 'PIPA-2 (Medium Cell)',
+        ];
+
+        return [
+            'code' => $fallback['code'],
+            'cell_size_mm' => (float) $fallback['cell_size_mm'],
+            'b_factor' => (float) $fallback['b'],
+            'f_factor' => (float) $fallback['f'],
+            'alpha_deg' => (float) $fallback['alpha'],
+            'pipe_label' => $fallback['pipe'] ?? null,
+        ];
+    }
+
+    private function normalizePaper(array $paper): array
+    {
+        return [
+            'gsm' => (float) ($paper['gsm'] ?? 0),
+            'caliper_mm' => (float) ($paper['caliper_mm'] ?? 0.225),
+            'd_alpha' => (float) ($paper['d_alpha'] ?? 0),
+            'k_factor' => (float) ($paper['k_factor'] ?? 1),
+        ];
+    }
+}
