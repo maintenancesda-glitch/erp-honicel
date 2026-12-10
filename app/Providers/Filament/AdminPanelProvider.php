@@ -13,7 +13,11 @@ use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Widgets;
 use App\Filament\Widgets\FgStockLevelWidget;
+use App\Filament\Widgets\MaterialStockLevelWidget;
 use App\Filament\Widgets\OeeGaugeWidget;
+use App\Filament\Widgets\OpenPoSummaryWidget;
+use App\Filament\Widgets\PocustomerStatusSummary;
+use App\Filament\Widgets\StockAlertWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -54,6 +58,10 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([
                 Widgets\AccountWidget::class,
                 OeeGaugeWidget::class,
+                MaterialStockLevelWidget::class,
+                OpenPoSummaryWidget::class,
+                PocustomerStatusSummary::class,
+                StockAlertWidget::class,
                 FgStockLevelWidget::class,
             ])
             ->middleware([
