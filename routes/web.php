@@ -13,4 +13,5 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/invoices/{invoice}/pdf', [PdfController::class, 'invoice'])->name('invoices.pdf');
     Route::get('/purchase-orders/{purchaseOrder}/pdf', [PdfController::class, 'purchaseOrder'])->name('purchase-orders.pdf');
     Route::get('/customer-purchase-orders/{customerPurchaseOrder}/pdf', [PdfController::class, 'customerPurchaseOrder'])->name('customer-purchase-orders.pdf');
+    Route::get('/supplier-delivery-memos/{supplierDeliveryMemo}/pdf', [PdfController::class, 'supplierDeliveryMemo'])->name('supplier-delivery-memos.pdf');
 });

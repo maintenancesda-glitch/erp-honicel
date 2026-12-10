@@ -2,10 +2,13 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasGuardedDelete;
 use App\Filament\Resources\PurchaseOrderResource\Pages;
 use App\Models\Material;
 use App\Models\PurchaseOrder;
 use App\Services\DocumentNumberService;
+use App\Services\InventoryService;
+use Filament\Notifications\Notification;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
@@ -16,6 +19,8 @@ use Filament\Tables\Table;
 
 class PurchaseOrderResource extends Resource
 {
+    use HasGuardedDelete;
+
     protected static ?string $model = PurchaseOrder::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-shopping-bag';
@@ -41,7 +46,7 @@ class PurchaseOrderResource extends Resource
                 Forms\Components\DatePicker::make('expected_date')->label('Perkiraan Datang'),
                 Forms\Components\Select::make('status')->label('Status')->options([
                     'DRAFT' => 'Draft', 'ORDERED' => 'Dipesan', 'PARTIALLY_RECEIVED' => 'Diterima Sebagian',
-                    'RECEIVED' => 'Diterima', 'CANCELLED' => 'Batal',
+                    'RECEIVED' => 'Diterima', 'CANCELLED' => 'Batal', 'CLOSED' => 'Ditutup (sisa tidak dikirim)',
                 ])->default('ORDERED')->required(),
                 Forms\Components\TextInput::make('total')->label('Total (Rp)')->numeric()->prefix('Rp')->disabled()->dehydrated(),
                 Forms\Components\Textarea::make('notes')->label('Catatan')->columnSpanFull(),
@@ -86,11 +91,39 @@ class PurchaseOrderResource extends Resource
                 Tables\Columns\TextColumn::make('total')->label('Total')->money('IDR'),
                 Tables\Columns\BadgeColumn::make('status')->label('Status')->colors([
                     'gray' => 'DRAFT', 'info' => 'ORDERED', 'warning' => 'PARTIALLY_RECEIVED',
-                    'success' => 'RECEIVED', 'danger' => 'CANCELLED',
+                    'success' => 'RECEIVED', 'danger' => 'CANCELLED', 'secondary' => 'CLOSED',
                 ]),
             ])
             ->actions([
                 Tables\Actions\EditAction::make()->modalWidth('7xl'),
+                static::guardedDeleteAction(function (PurchaseOrder $record): void {
+                    if ($record->goodsReceipts()->exists()) {
+                        throw new \RuntimeException('PO sudah dipakai pada penerimaan barang. Hapus penerimaan barangnya terlebih dahulu.');
+                    }
+
+                    if ($record->supplierDeliveryMemos()->exists()) {
+                        throw new \RuntimeException('PO sudah dipakai pada memo pengiriman. Hapus memo pengirimannya terlebih dahulu.');
+                    }
+                }),
+                Tables\Actions\Action::make('close')
+                    ->label('Tutup Sisa PO')->icon('heroicon-o-lock-closed')->color('warning')
+                    ->visible(fn (PurchaseOrder $record) => in_array($record->status, ['DRAFT', 'ORDERED', 'PARTIALLY_RECEIVED'], true))
+                    ->requiresConfirmation()
+                    ->modalHeading('Tutup sisa PO')
+                    ->modalDescription('PO akan ditutup meski masih ada qty yang belum diterima. Pastikan supplier tidak akan mengirim sisanya.')
+                    ->form([
+                        Forms\Components\Textarea::make('reason')->label('Alasan penutupan')->rows(2)
+                            ->placeholder('Contoh: supplier konfirmasi sisa order tidak dikirim'),
+                    ])
+                    ->action(function (PurchaseOrder $record, array $data) {
+                        try {
+                            app(InventoryService::class)->closePurchaseOrder($record, $data['reason'] ?? null);
+                            Notification::make()->title('PO ditutup')->body('Sisa qty tidak lagi dianggap menunggu penerimaan.')->success()->send();
+                        } catch (\Throwable $e) {
+                            Notification::make()->title('Gagal menutup PO')->body($e->getMessage())->danger()->send();
+                            \Illuminate\Support\Facades\Log::error('PurchaseOrder close failed', ['po_id' => $record->id, 'error' => $e->getMessage()]);
+                        }
+                    }),
                 Tables\Actions\Action::make('pdf')->label('PDF')->icon('heroicon-o-printer')
                     ->url(fn (PurchaseOrder $record) => route('purchase-orders.pdf', $record))->openUrlInNewTab(),
             ])

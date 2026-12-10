@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\ProductionLog;
 use App\Models\PurchaseOrder;
 use App\Models\Quotation;
+use App\Models\SupplierDeliveryMemo;
 use App\Models\WorkOrder;
 use Barryvdh\DomPDF\Facade\Pdf;
 
@@ -70,6 +71,15 @@ class PdfController extends Controller
         return Pdf::loadView('pdf.purchase-order', compact('purchaseOrder'))
             ->setPaper('a4', 'portrait')
             ->stream($this->filename('PO', $purchaseOrder->number));
+    }
+
+    public function supplierDeliveryMemo(SupplierDeliveryMemo $supplierDeliveryMemo)
+    {
+        $supplierDeliveryMemo->load('supplier', 'purchaseOrder', 'items.material', 'items.purchaseOrderItem');
+
+        return Pdf::loadView('pdf.supplier-delivery-memo', compact('supplierDeliveryMemo'))
+            ->setPaper('a4', 'portrait')
+            ->stream($this->filename('MemoPengiriman', $supplierDeliveryMemo->number));
     }
 
     public function customerPurchaseOrder(CustomerPurchaseOrder $customerPurchaseOrder)

@@ -264,6 +264,8 @@ class DatabaseSeeder extends Seeder
             'view_any_purchase_order', 'create_purchase_order', 'update_purchase_order', 'delete_purchase_order',
             'view_any_goods_receipt', 'create_goods_receipt', 'update_goods_receipt', 'delete_goods_receipt',
             'view_any_invoice', 'create_invoice', 'update_invoice', 'delete_invoice',
+            'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo', 'create_supplier_delivery_memo',
+            'update_supplier_delivery_memo', 'delete_supplier_delivery_memo',
             'manage-users', 'manage-roles',
         ];
 
@@ -283,6 +285,8 @@ class DatabaseSeeder extends Seeder
                 'view_any_purchase_order', 'create_purchase_order', 'update_purchase_order', 'delete_purchase_order',
                 'view_any_goods_receipt', 'create_goods_receipt', 'update_goods_receipt', 'delete_goods_receipt',
                 'view_any_invoice', 'create_invoice', 'update_invoice', 'delete_invoice',
+                'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo', 'create_supplier_delivery_memo',
+                'update_supplier_delivery_memo', 'delete_supplier_delivery_memo',
                 // Super admin can manage roles and permissions
                 'manage-users', 'manage-roles',
             ],
@@ -299,11 +303,14 @@ class DatabaseSeeder extends Seeder
                 'view_any_work_order', 'view_any_production_log', 'create_production_log', 'update_production_log',
             ],
             'gudang' => [
-                'view_any_material', 'view_any_stock_movement', 'view_any_goods_receipt', 'view_any_delivery_order', 'create_delivery_order', 'update_delivery_order',
+                'view_any_material', 'view_any_stock_movement', 'view_any_purchase_order', 'view_any_goods_receipt',
+                'view_any_delivery_order', 'create_delivery_order', 'update_delivery_order',
+                'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo',
             ],
             'purchasing' => [
                 'view_any_material', 'view_any_purchase_order', 'create_purchase_order', 'update_purchase_order',
                 'view_any_goods_receipt', 'create_goods_receipt',
+                'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo', 'create_supplier_delivery_memo', 'update_supplier_delivery_memo',
             ],
             'manager' => [
                 'view_any_quotation', 'view_quotation', 'create_quotation', 'update_quotation',
@@ -316,6 +323,7 @@ class DatabaseSeeder extends Seeder
                 'view_any_purchase_order', 'create_purchase_order', 'update_purchase_order',
                 'view_any_goods_receipt', 'create_goods_receipt', 'update_goods_receipt',
                 'view_any_invoice', 'create_invoice', 'update_invoice',
+                'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo', 'create_supplier_delivery_memo', 'update_supplier_delivery_memo',
                 // Manager can view and create but NOT manage roles/users
             ],
         ];

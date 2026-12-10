@@ -8,6 +8,7 @@ use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
 use App\Models\Material;
 use App\Models\Product;
+use App\Models\PurchaseOrder;
 use App\Models\StockMovement;
 use App\Exceptions\InsufficientStockException;
 use App\Exceptions\InvalidStatusException;
@@ -78,10 +79,76 @@ class InventoryService
                 throw new InvalidStatusException('Penerimaan barang ini sudah diposting.');
             }
 
+            $po = $receipt->purchaseOrder;
+
+            if ($po && in_array($po->status, ['CANCELLED', 'CLOSED'], true)) {
+                throw new InvalidStatusException(
+                    "PO {$po->number} sudah berstatus {$po->status} dan tidak dapat menerima barang lagi."
+                );
+            }
+
+            $memo = $receipt->supplierDeliveryMemo;
+            $memoService = app(SupplierDeliveryMemoService::class);
+
+            if ($memo) {
+                if ((int) $memo->purchase_order_id !== (int) $receipt->purchase_order_id) {
+                    throw new RuntimeException(
+                        "Memo {$memo->number} bukan milik PO yang dipilih pada penerimaan ini."
+                    );
+                }
+
+                $memoService->assertReceivable($memo);
+            }
+
             foreach ($receipt->items as $item) {
                 /** @var GoodsReceiptItem $item */
                 $material = $item->material;
-                $weight = (float) $item->weight_kg ?: (float) $item->quantity;
+                $quantity = (float) $item->quantity;
+                $reject = (float) ($item->qty_reject ?? 0);
+
+                if ($quantity <= 0) {
+                    throw new RuntimeException('Qty diterima (baik) harus lebih dari 0 pada setiap baris.');
+                }
+
+                if ($reject < 0) {
+                    throw new RuntimeException('Qty rusak/reject tidak boleh negatif.');
+                }
+
+                $poItem = $item->purchase_order_item_id ? $item->purchaseOrderItem : null;
+
+                if ($poItem) {
+                    $remaining = max(0, (float) $poItem->quantity - (float) $poItem->received_quantity);
+
+                    if ($quantity > $remaining + 0.0001
+                        && ($item->discrepancy_type !== 'OVER' || blank($item->discrepancy_reason))) {
+                        throw new RuntimeException(
+                            "Qty diterima {$quantity} melebihi sisa PO item ini ({$remaining}). "
+                            .'Pilih jenis selisih "Lebih kirim" dan isi alasannya.'
+                        );
+                    }
+
+                    if ((int) $item->material_id !== (int) $poItem->material_id
+                        && ($item->discrepancy_type !== 'SUBSTITUTE' || blank($item->discrepancy_reason))) {
+                        throw new RuntimeException(
+                            'Material yang diterima berbeda dari material PO. '
+                            .'Pilih jenis selisih "Material substitusi" dan isi alasannya.'
+                        );
+                    }
+                }
+
+                if ($item->supplier_delivery_memo_item_id) {
+                    $memoItem = $item->supplierDeliveryMemoItem;
+
+                    if (! $memoItem || (int) $memoItem->supplier_delivery_memo_id !== (int) $receipt->supplier_delivery_memo_id) {
+                        throw new RuntimeException(
+                            'Baris item penerimaan tidak sesuai dengan Memo Pengiriman yang dipilih.'
+                        );
+                    }
+
+                    $memoService->assertItemReceivable($memoItem, $quantity, $item->discrepancy_type);
+                }
+
+                $weight = (float) $item->weight_kg ?: $quantity;
 
                 $roll = null;
                 if ($material->category === 'PAPER_ROLL' && $item->roll_code) {
@@ -94,8 +161,9 @@ class InventoryService
                     ]);
                 }
 
+                // Yang masuk stok hanya qty baik; qty reject tetap tercatat di dokumen.
                 $this->record(
-                    'MATERIAL', $material->id, 'IN', (float) $item->quantity, $weight,
+                    'MATERIAL', $material->id, 'IN', $quantity, $weight,
                     $material->unit_id, 'GR', $receipt->id, $roll?->id,
                     'Penerimaan '.$receipt->number
                 );
@@ -103,22 +171,24 @@ class InventoryService
                 // Update harga rata-rata tertimbang sederhana.
                 $oldStock = max(0, $material->stockWeightKg());
                 $oldValue = $oldStock * (float) $material->avg_price;
-                $newValue = (float) $item->quantity * (float) $item->unit_price;
-                $newStock = $oldStock + (float) $item->quantity;
+                $newValue = $quantity * (float) $item->unit_price;
+                $newStock = $oldStock + $quantity;
                 $material->update([
                     'last_purchase_price' => $item->unit_price,
                     'avg_price' => $newStock > 0 ? ($oldValue + $newValue) / $newStock : $item->unit_price,
                 ]);
 
-                if ($item->purchase_order_item_id) {
-                    $poItem = $item->purchaseOrderItem;
-                    if ($poItem) {
-                        $poItem->increment('received_quantity', (float) $item->quantity);
-                    }
+                if ($poItem) {
+                    $poItem->increment('received_quantity', $quantity);
                 }
             }
 
             $receipt->update(['status' => 'POSTED']);
+
+            if ($memo) {
+                $memoService->syncStatus($memo);
+            }
+
             $this->syncPurchaseOrderStatus($receipt);
 
             return $receipt->refresh();
@@ -214,10 +284,41 @@ class InventoryService
         });
     }
 
+    /**
+     * Tutup sisa PO yang tidak akan dikirim supplier.
+     */
+    public function closePurchaseOrder(PurchaseOrder $po, ?string $reason = null): PurchaseOrder
+    {
+        return DB::transaction(function () use ($po, $reason) {
+            $po->refresh();
+
+            if (in_array($po->status, ['RECEIVED', 'CANCELLED'], true)) {
+                throw new InvalidStatusException("PO {$po->number} berstatus {$po->status} dan tidak dapat ditutup.");
+            }
+
+            if ($po->status === 'CLOSED') {
+                return $po;
+            }
+
+            $notes = trim((string) $po->notes);
+            if (filled($reason)) {
+                $notes = ltrim($notes."\n\nDitutup: ".$reason);
+            }
+
+            $po->update(['status' => 'CLOSED', 'notes' => $notes ?: null]);
+
+            return $po->refresh();
+        });
+    }
+
     private function syncPurchaseOrderStatus(GoodsReceipt $receipt): void
     {
         $po = $receipt->purchaseOrder;
         if (! $po) {
+            return;
+        }
+
+        if (in_array($po->status, ['CANCELLED', 'CLOSED'], true)) {
             return;
         }
 

@@ -31,4 +31,22 @@ class PurchaseOrder extends Model
     {
         return $this->hasMany(GoodsReceipt::class);
     }
+
+    public function supplierDeliveryMemos(): HasMany
+    {
+        return $this->hasMany(SupplierDeliveryMemo::class);
+    }
+
+    public function isClosed(): bool
+    {
+        return $this->status === 'CLOSED';
+    }
+
+    /** Sisa qty yang belum diterima untuk seluruh item PO. */
+    public function remainingQuantity(): float
+    {
+        return (float) $this->items->sum(
+            fn (PurchaseOrderItem $item) => max(0, (float) $item->quantity - (float) $item->received_quantity)
+        );
+    }
 }

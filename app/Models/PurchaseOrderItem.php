@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PurchaseOrderItem extends Model
 {
@@ -29,5 +30,16 @@ class PurchaseOrderItem extends Model
     public function material(): BelongsTo
     {
         return $this->belongsTo(Material::class);
+    }
+
+    public function supplierDeliveryMemoItems(): HasMany
+    {
+        return $this->hasMany(SupplierDeliveryMemoItem::class);
+    }
+
+    /** Sisa qty PO yang belum diterima. */
+    public function remainingQuantity(): float
+    {
+        return max(0, (float) $this->quantity - (float) $this->received_quantity);
     }
 }
