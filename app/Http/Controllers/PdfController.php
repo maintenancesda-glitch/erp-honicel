@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CustomerPurchaseOrder;
 use App\Models\DeliveryOrder;
 use App\Models\Invoice;
+use App\Models\ProductionLog;
 use App\Models\PurchaseOrder;
 use App\Models\Quotation;
 use App\Models\WorkOrder;
@@ -33,6 +34,15 @@ class PdfController extends Controller
         return Pdf::loadView('pdf.work-order', compact('workOrder'))
             ->setPaper('a4', 'portrait')
             ->stream($this->filename('SPK', $workOrder->number));
+    }
+
+    public function productionLog(ProductionLog $productionLog)
+    {
+        $productionLog->load('workOrder.productionLine');
+
+        return Pdf::loadView('pdf.production-log', ['log' => $productionLog])
+            ->setPaper('a4', 'portrait')
+            ->stream($this->filename('LaporanProduksi', $productionLog->workOrder?->number ?? 'log-'.$productionLog->id));
     }
 
     public function deliveryOrder(DeliveryOrder $deliveryOrder)

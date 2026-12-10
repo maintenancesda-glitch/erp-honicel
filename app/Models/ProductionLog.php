@@ -13,17 +13,31 @@ class ProductionLog extends Model
     /** Toleransi neraca massa (input vs output) dalam persen, sama dengan prototipe. */
     public const MASS_BALANCE_TOLERANCE_PCT = 5.0;
 
+    /** Satu shift = 8 jam, dipakai sebagai planned production time pada OEE. */
+    public const SHIFT_MINUTES = 480;
+
+    /** Kategori penyebab downtime, mengikuti daftar di prototipe (issueCat). */
+    public const DOWNTIME_CATEGORIES = [
+        'Normal / Tidak Ada Kendala' => 'Normal / Tidak Ada Kendala',
+        'Mesin & Mekanikal' => 'Mesin & Mekanikal (Pipa/Pisau/Belt)',
+        'Material (Kertas/Lem/HC)' => 'Material (Kertas Putus / Lem / HC)',
+        'Setup & Ganti Ukuran' => 'Setup & Ganti Ukuran / Cell',
+        'SDM & Operator' => 'SDM & Operator',
+        'Lingkungan & Utilitas' => 'Lingkungan & Utilitas (Listrik/Kompresor)',
+    ];
+
     protected $fillable = [
-        'work_order_id', 'log_date', 'shift', 'leader_name', 'machine_name',
+        'work_order_id', 'log_date', 'shift', 'leader_name', 'machine_name', 'machine_data',
         'good_qty', 'reject_qty', 'good_weight_kg', 'setup_weight_kg', 'trim_weight_kg',
         'reject_weight_kg', 'core_paper_used_kg', 'skin_paper_used_kg', 'glue_used_kg',
-        'downtime_minutes', 'issue_notes', 'diff_reason', 'status', 'created_by', 'posted_at',
+        'downtime_minutes', 'downtime_category', 'run_minutes', 'issue_notes', 'diff_reason', 'status', 'created_by', 'posted_at',
     ];
 
     protected function casts(): array
     {
         return [
             'log_date' => 'date',
+            'machine_data' => 'array',
             'good_qty' => 'decimal:4',
             'reject_qty' => 'decimal:4',
             'good_weight_kg' => 'decimal:4',
@@ -34,8 +48,27 @@ class ProductionLog extends Model
             'skin_paper_used_kg' => 'decimal:4',
             'glue_used_kg' => 'decimal:4',
             'downtime_minutes' => 'integer',
+            'run_minutes' => 'integer',
             'posted_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Kolom numerik di tabel production_logs bersifat NOT NULL. Input form yang
+     * dikosongkan (nilainya null) akan ditolak database, jadi disimpan sebagai 0.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $log) {
+            foreach ([
+                'reject_qty', 'setup_weight_kg', 'trim_weight_kg', 'reject_weight_kg',
+                'core_paper_used_kg', 'skin_paper_used_kg', 'glue_used_kg', 'downtime_minutes',
+            ] as $column) {
+                if ($log->getAttribute($column) === null) {
+                    $log->setAttribute($column, 0);
+                }
+            }
+        });
     }
 
     public function getActivitylogOptions(): \Spatie\Activitylog\Support\LogOptions
@@ -92,10 +125,12 @@ class ProductionLog extends Model
         ];
     }
 
-    /** Mesin Press BS tidak punya input bahan baku, jadi neraca massa dilewati. */
+    /** Mesin Press (BS / Pallet) tidak punya input bahan baku, jadi neraca massa dilewati. */
     public static function skipsMassBalanceFor(string $machineName): bool
     {
-        return str_contains(strtolower($machineName), 'press bs');
+        $name = strtolower((string) $machineName);
+
+        return str_contains($name, 'press bs') || str_contains($name, 'press pallet');
     }
 
     /** Selisih melebihi toleransi sehingga wajib ada alasan. */
