@@ -15,7 +15,7 @@ class StockMovementPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('view_any_stock::movement');
+        return $user->can('view_any_stock_movement');
     }
 
     /**
@@ -23,7 +23,7 @@ class StockMovementPolicy
      */
     public function view(User $user, StockMovement $stockMovement): bool
     {
-        return $user->can('view_stock::movement');
+        return $user->can('view_stock_movement');
     }
 
     /**
@@ -31,7 +31,7 @@ class StockMovementPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('create_stock::movement');
+        return $user->can('create_stock_movement');
     }
 
     /**
@@ -39,7 +39,7 @@ class StockMovementPolicy
      */
     public function update(User $user, StockMovement $stockMovement): bool
     {
-        return $user->can('update_stock::movement');
+        return $user->can('update_stock_movement');
     }
 
     /**
@@ -47,7 +47,7 @@ class StockMovementPolicy
      */
     public function delete(User $user, StockMovement $stockMovement): bool
     {
-        return $user->can('delete_stock::movement');
+        return $user->can('delete_stock_movement');
     }
 
     /**
@@ -55,7 +55,7 @@ class StockMovementPolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $user->can('delete_any_stock::movement');
+        return $user->can('delete_any_stock_movement');
     }
 
     /**
@@ -63,7 +63,7 @@ class StockMovementPolicy
      */
     public function forceDelete(User $user, StockMovement $stockMovement): bool
     {
-        return $user->can('force_delete_stock::movement');
+        return $user->can('force_delete_stock_movement');
     }
 
     /**
@@ -71,7 +71,7 @@ class StockMovementPolicy
      */
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can('force_delete_any_stock::movement');
+        return $user->can('force_delete_any_stock_movement');
     }
 
     /**
@@ -79,7 +79,7 @@ class StockMovementPolicy
      */
     public function restore(User $user, StockMovement $stockMovement): bool
     {
-        return $user->can('restore_stock::movement');
+        return $user->can('restore_stock_movement');
     }
 
     /**
@@ -87,7 +87,7 @@ class StockMovementPolicy
      */
     public function restoreAny(User $user): bool
     {
-        return $user->can('restore_any_stock::movement');
+        return $user->can('restore_any_stock_movement');
     }
 
     /**
@@ -95,7 +95,7 @@ class StockMovementPolicy
      */
     public function replicate(User $user, StockMovement $stockMovement): bool
     {
-        return $user->can('replicate_stock::movement');
+        return $user->can('replicate_stock_movement');
     }
 
     /**
@@ -103,6 +103,6 @@ class StockMovementPolicy
      */
     public function reorder(User $user): bool
     {
-        return $user->can('reorder_stock::movement');
+        return $user->can('reorder_stock_movement');
     }
 }

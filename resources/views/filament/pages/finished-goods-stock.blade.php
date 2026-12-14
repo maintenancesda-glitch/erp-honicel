@@ -7,7 +7,7 @@
 @endphp
 
 <x-filament-panels::page>
-    <div class="mx-auto max-w-[1600px] space-y-4">
+    <div class="mx-auto flex max-w-[1600px] flex-col gap-4">
         <div class="rounded-xl border border-gray-200 bg-white p-4 text-xs text-gray-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
             Stok dihitung otomatis dari laporan produksi berstatus <strong>Diposting</strong>.
             SKU dan deskripsi mengikuti spesifikasi pada laporan (ukuran, cell, tebal), bukan master produk.
@@ -20,26 +20,26 @@
                 </div>
             </x-filament::section>
         @else
-            <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900">
-                    <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Jenis SKU</div>
-                    <div class="font-mono text-2xl font-extrabold text-gray-900 dark:text-white">{{ $num($rows->count()) }}</div>
+            <x-filament::grid default="2" md="4" class="gap-4">
+                <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900">
+                    <div class="text-xs font-semibold text-gray-500 dark:text-gray-400">Jenis SKU</div>
+                    <div class="font-mono text-2xl font-extrabold">{{ $num($rows->count()) }}</div>
                 </div>
-                <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900">
-                    <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Total Hasil</div>
-                    <div class="font-mono text-2xl font-extrabold text-gray-900 dark:text-white">{{ $num($totalQty, 2) }}</div>
-                    <div class="text-[10px] text-gray-500 dark:text-gray-400">satuan campuran</div>
+                <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900">
+                    <div class="text-xs font-semibold text-gray-500 dark:text-gray-400">Total Hasil</div>
+                    <div class="font-mono text-2xl font-extrabold">{{ $num($totalQty, 2) }}</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">satuan campuran</div>
                 </div>
-                <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900">
-                    <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Berat FG</div>
-                    <div class="font-mono text-2xl font-extrabold text-gray-900 dark:text-white">{{ $num($totalWeight, 2) }}</div>
-                    <div class="text-[10px] text-gray-500 dark:text-gray-400">kg</div>
+                <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900">
+                    <div class="text-xs font-semibold text-gray-500 dark:text-gray-400">Berat FG</div>
+                    <div class="font-mono text-2xl font-extrabold">{{ $num($totalWeight, 2) }}</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">kg</div>
                 </div>
-                <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900">
-                    <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Laporan Terakhir</div>
-                    <div class="font-mono text-2xl font-extrabold text-gray-900 dark:text-white">{{ $latest ?? '—' }}</div>
+                <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900">
+                    <div class="text-xs font-semibold text-gray-500 dark:text-gray-400">Laporan Terakhir</div>
+                    <div class="font-mono text-2xl font-extrabold">{{ $latest ?? '—' }}</div>
                 </div>
-            </div>
+            </x-filament::grid>
 
             <x-filament::section heading="Stok per Spesifikasi">
                 <div class="overflow-x-auto">
@@ -82,6 +82,54 @@
                         </tbody>
                     </table>
                 </div>
+            </x-filament::section>
+
+            @php
+                $batches = $this->batches;
+            @endphp
+
+            <x-filament::section heading="Label QR per Batch Produksi"
+                description="Satu batch = satu laporan produksi yang sudah diposting. Pindai QR untuk membuka detail batch; klik nomor batch untuk membuka kartu batch.">
+                @if ($batches->isEmpty())
+                    <div class="py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                        Belum ada batch yang diposting.
+                    </div>
+                @else
+                    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;">
+                        @foreach ($batches as $batch)
+                            <div class="rounded-xl border border-gray-200 bg-white p-3 text-center dark:border-gray-700 dark:bg-gray-900">
+                                <a href="{{ $batch['detail_url'] }}" target="_blank" rel="noopener" style="display:inline-block;">
+                                    <img src="{{ $batch['url'] }}" alt="QR {{ $batch['batch'] }}"
+                                        style="width:120px;height:120px;display:block;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:4px;">
+                                </a>
+
+                                <a href="{{ $batch['detail_url'] }}" target="_blank" rel="noopener"
+                                    class="font-mono text-xs font-semibold" style="display:block;margin-top:6px;">
+                                    {{ $batch['batch'] }}
+                                </a>
+
+                                <div class="text-xs text-gray-500 dark:text-gray-400" style="margin-top:2px;">
+                                    {{ $batch['date'] }} • {{ $batch['machine'] }}
+                                    @if ($batch['shift'])
+                                        • {{ str_replace('SHIFT_', 'S', (string) $batch['shift']) }}
+                                    @endif
+                                </div>
+
+                                @foreach ($batch['items'] as $item)
+                                    <div class="text-xs" style="margin-top:4px;">
+                                        <span class="font-mono">{{ $item['sku'] }}</span>
+                                        <span class="text-gray-500 dark:text-gray-400">· {{ $num($item['qty'], 2) }} {{ $item['unit'] }}</span>
+                                    </div>
+                                @endforeach
+
+                                <a href="{{ $batch['label_url'] }}" target="_blank" rel="noopener"
+                                    class="text-xs font-semibold" style="display:inline-block;margin-top:8px;">
+                                    Cetak label 100×150 mm
+                                </a>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
             </x-filament::section>
         @endif
     </div>

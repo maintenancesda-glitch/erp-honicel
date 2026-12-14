@@ -15,6 +15,7 @@ class DocumentNumberService
         'GR' => 'goods_receipts',
         'DO' => 'delivery_orders',
         'INV' => 'invoices',
+        'MDP' => 'supplier_delivery_memos',
     ];
 
     /** Nomor dokumen berurutan: QTN/HNC/12/2026/0001. */

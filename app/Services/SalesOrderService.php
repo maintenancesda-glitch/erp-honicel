@@ -65,8 +65,11 @@ class SalesOrderService
                     'side_a_mm' => $item->side_a_mm,
                     'side_b_mm' => $item->side_b_mm,
                     'waste_percentage' => $item->waste_percentage,
-                    'unit_weight_kg' => $item->est_total_weight_kg,
-                    'total_weight_kg' => (float) $item->est_total_weight_kg * (float) $item->quantity,
+                    // est_total_weight_kg adalah berat untuk seluruh qty item, bukan per pcs.
+                    'unit_weight_kg' => (float) $item->quantity > 0
+                        ? round((float) $item->est_total_weight_kg / (float) $item->quantity, 4)
+                        : (float) $item->est_total_weight_kg,
+                    'total_weight_kg' => (float) $item->est_total_weight_kg,
                     'unit_price' => $item->selling_price_per_pcs,
                     'subtotal' => $item->subtotal,
                     'calc_snapshot' => $item->calc_snapshot,
@@ -140,6 +143,7 @@ class SalesOrderService
         return match ($itemType) {
             'HONEYCOMB' => 'CORE',
             'CNC' => 'DIE_CUT',
+            'PAPAN_KECIL' => 'PAPAN_KECIL',
             'SIKU' => 'EDGE_PROTECTOR',
             default => 'BOARD',
         };

@@ -210,6 +210,7 @@ class GoodsReceiptResource extends Resource
                     ->searchable(),
             ])
             ->actions([
+                Tables\Actions\ViewAction::make()->modalWidth('7xl'),
                 Tables\Actions\EditAction::make()->modalWidth('7xl')
                     ->visible(fn (GoodsReceipt $record) => $record->status === 'DRAFT'),
                 static::guardedDeleteAction(function (GoodsReceipt $record): void {

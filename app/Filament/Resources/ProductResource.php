@@ -36,6 +36,7 @@ class ProductResource extends Resource
                     'PALLET' => 'Paper Pallet',
                     'EDGE_PROTECTOR' => 'Edge Protector / Siku',
                     'DIE_CUT' => 'Die-Cut Packaging',
+                    'PAPAN_KECIL' => 'Papan Potong Kecil',
                 ])->required(),
                 Forms\Components\Select::make('unit_id')->label('Satuan')
                     ->relationship('unit', 'code')->searchable()->preload()->required(),
@@ -67,8 +68,10 @@ class ProductResource extends Resource
                 Tables\Columns\IconColumn::make('is_active')->label('Aktif')->boolean(),
             ])
             ->actions([
+                Tables\Actions\ViewAction::make()->modalWidth('5xl'),
                 Tables\Actions\EditAction::make()->modalWidth('5xl'),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->visible(fn (Product $record) => auth()->user()?->can('delete', $record) ?? false),
             ]);
     }
 

@@ -8,6 +8,7 @@ use App\Models\Material;
 use App\Models\Product;
 use App\Models\ProductionLog;
 use App\Models\Quotation;
+use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\User;
 use App\Services\InventoryService;
@@ -153,5 +154,61 @@ class ManufacturingFlowTest extends TestCase
         $this->get(route('delivery-orders.pdf', $delivery))->assertOk();
         $this->assertEqualsWithDelta(0, $product->stockQty(), 0.001);
         $this->assertSame('COMPLETED', $order->refresh()->status);
+    }
+
+    public function test_spk_selesai_sebagian_menyinkronkan_status_dan_sisa_qty_sales_order(): void
+    {
+        $customer = Customer::firstOrFail();
+        $product = Product::where('category', 'BOARD')->firstOrFail();
+
+        $order = SalesOrder::create([
+            'number' => 'SO/TEST/PARTIAL',
+            'customer_id' => $customer->id,
+            'order_date' => now(),
+            'status' => 'CONFIRMED',
+            'total' => 0,
+        ]);
+
+        $item = $order->items()->create([
+            'product_id' => $product->id,
+            'description' => 'Honeycomb Board uji partial',
+            'product_category' => 'BOARD',
+            'length_mm' => 2000,
+            'width_mm' => 1200,
+            'thickness_mm' => 20,
+            'quantity' => 10,
+            'unit' => 'PCS',
+            'waste_percentage' => 10,
+        ]);
+
+        $workOrder = app(WorkOrderService::class)->createFromSalesOrderItem($item, [
+            'target_qty' => 10,
+            'unit' => 'PCS',
+        ]);
+
+        $log = ProductionLog::create([
+            'work_order_id' => $workOrder->id,
+            'log_date' => now(),
+            'shift' => 'SHIFT_1',
+            'leader_name' => 'Wayan',
+            'machine_name' => 'Mesin Laminating',
+            'good_qty' => 4,
+            'reject_qty' => 0,
+            'good_weight_kg' => 96,
+            'core_paper_used_kg' => 100,
+            'trim_weight_kg' => 4,
+            'status' => 'DRAFT',
+        ]);
+
+        app(WorkOrderService::class)->postProductionLog($log);
+
+        $this->assertSame('PARTIAL', $workOrder->refresh()->status);
+        $this->assertSame('IN_PRODUCTION', $order->refresh()->status);
+        $this->assertSame(4.0, (float) $item->refresh()->produced_quantity);
+        $this->assertSame(6.0, (float) $item->remainingToProduceQty());
+
+        // SPK berikutnya otomatis memakai sisa qty produksi, bukan qty order penuh.
+        $nextWorkOrder = app(WorkOrderService::class)->createFromSalesOrderItem($item->refresh(), []);
+        $this->assertSame(6.0, (float) $nextWorkOrder->target_qty);
     }
 }

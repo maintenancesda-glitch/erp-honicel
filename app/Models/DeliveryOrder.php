@@ -18,6 +18,16 @@ class DeliveryOrder extends Model
         return ['delivery_date' => 'date', 'total_weight_kg' => 'decimal:4'];
     }
 
+    /** Hitung ulang total muatan dari berat item yang tersimpan. */
+    public function syncTotalWeight(): void
+    {
+        $total = round((float) $this->items()->sum('weight_kg'), 4);
+
+        if (abs((float) $this->total_weight_kg - $total) > 0.00005) {
+            $this->forceFill(['total_weight_kg' => $total])->saveQuietly();
+        }
+    }
+
     public function salesOrder(): BelongsTo
     {
         return $this->belongsTo(SalesOrder::class);

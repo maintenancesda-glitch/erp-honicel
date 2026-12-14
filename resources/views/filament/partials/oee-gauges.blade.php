@@ -43,6 +43,9 @@
     };
     $pct = fn ($value) => $value === null ? 'n/a' : number_format($value * 100, 1, ',', '.').'%';
 
+    // Judul tabel ringkasan mengikuti pengelompokan halaman (mesin/lini/shift).
+    $groupLabel ??= 'machine';
+
     $gauges = [
         ['label' => 'OEE', 'value' => $metrics['oee']],
         ['label' => 'Availability', 'value' => $metrics['availability']],
@@ -109,12 +112,12 @@
 @else
     <div class="oee-detail-grid">
         <div>
-            <h4 class="text-sm font-bold text-gray-900 dark:text-white">OEE per machine</h4>
+            <h4 class="text-sm font-bold text-gray-900 dark:text-white">OEE per {{ $groupLabel }}</h4>
             <div class="mt-2 overflow-x-auto">
                 <table class="w-full text-left text-sm">
                     <thead>
                         <tr class="border-b border-gray-200 text-[10px] uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                            <th class="px-2 py-2 font-semibold">Mesin</th>
+                            <th class="px-2 py-2 font-semibold">{{ ucfirst($groupLabel) }}</th>
                             <th class="px-2 py-2 font-semibold">OEE</th>
                             <th class="px-2 py-2 text-right font-semibold">A</th>
                             <th class="px-2 py-2 text-right font-semibold">P</th>
@@ -151,7 +154,7 @@
         </div>
 
         <div>
-            <h4 class="text-sm font-bold text-gray-900 dark:text-white">Grafik OEE per machine</h4>
+            <h4 class="text-sm font-bold text-gray-900 dark:text-white">Grafik OEE per {{ $groupLabel }}</h4>
             <div class="mt-3 flex h-44 items-end gap-3 overflow-x-auto border-b border-gray-200 pb-1 dark:border-gray-700">
                 @foreach ($summary as $row)
                     @php $rowColor = $color($row['oee']); @endphp

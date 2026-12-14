@@ -37,7 +37,7 @@ class HoneycombCalculatorService
         $type = strtoupper($input['product_type'] ?? 'BOARD');
         $isHoneycomb = in_array($type, ['CORE', 'HONEYCOMB'], true);
         $isSiku = in_array($type, ['EDGE_PROTECTOR', 'ANGLEBOARD', 'SIKU'], true);
-        $isAssembling = in_array($type, ['PALLET', 'ASSEMBLING', 'DIE_CUT'], true);
+        $isAssembling = in_array($type, ['PALLET', 'ASSEMBLING', 'DIE_CUT', 'PAPAN_KECIL'], true);
         $isLaminated = ! $isHoneycomb && ! $isSiku;
 
         $sim = array_merge($this->config['sim_params'] ?? [], $input['sim'] ?? []);
@@ -49,7 +49,8 @@ class HoneycombCalculatorService
         $thicknessMm = max(0.1, (float) ($input['thickness_mm'] ?? 20));
         $rollWidthMm = max(100, (float) ($input['roll_width_mm'] ?? 1300));
         $quantity = max(0, (float) ($input['quantity'] ?? 0));
-        $unit = strtoupper($input['unit'] ?? ($isHoneycomb ? 'M2' : ($isAssembling ? 'SET' : 'PCS')));
+        $defaultUnit = $isHoneycomb ? 'M2' : (in_array($type, ['PALLET', 'ASSEMBLING'], true) ? 'SET' : 'PCS');
+        $unit = strtoupper($input['unit'] ?? $defaultUnit);
         $componentPerSet = max(1, (float) ($input['component_per_set'] ?? 1));
 
         $cell = $this->resolveCell($input);
@@ -68,8 +69,19 @@ class HoneycombCalculatorService
             $lengthMm, $widthMm, $thicknessMm
         );
 
+        // Lebar jadi ECK (W_out) adalah lebar maksimum papan yang bisa dilaminating.
+        // Bila lebar papan lebih besar, papan harus disambung beberapa jalur.
+        $boardLayout = $this->boardLayout(
+            $widthMm, $lengthMm, $quantity, $geometry, $corePaper, $isLaminated, $isAssembling
+        );
+
+        // Luas bahan yang benar-benar dilaminating (lebar W_out × jalur), termasuk trim.
+        $productionAreaM2 = ($boardLayout['is_flat_board'] && $widthMm > 0)
+            ? $targetAreaM2 * ($boardLayout['laminating_width_mm'] / $widthMm)
+            : $targetAreaM2;
+
         $layersExact = $geometry['area_per_layer_m2'] > 0
-            ? $targetAreaM2 / $geometry['area_per_layer_m2']
+            ? $productionAreaM2 / $geometry['area_per_layer_m2']
             : 0.0;
         $layersRounded = (int) ceil($layersExact);
         $layersPerPallet = max(1, (int) floor(800 / max(1, $thicknessMm)));
@@ -79,7 +91,12 @@ class HoneycombCalculatorService
 
         $areaPaperPerLayer = $geometry['strips_count'] * ($rollWidthMm / 1000) * ($thicknessMm / 1000);
         $eckPaperNet = ($areaPaperPerLayer * $layersRounded * $corePaper['gsm']) / 1000;
-        $eckGlueNet = $eckPaperNet * (0.15 / 0.85);
+
+        // Lem inti dihitung dari luas area pengeleman per m² core (pitch cell &
+        // lebar garis lem), sehingga cell lebih kecil memakai lem lebih banyak.
+        $coreGlue = $this->coreGlueApplication($cell, $thicknessMm);
+        $producedCoreAreaM2 = $layersRounded * $geometry['area_per_layer_m2'];
+        $eckGlueNet = $coreGlue['kg_per_m2'] * $producedCoreAreaM2;
 
         $eckPaperGross = $eckPaperNet * (1 + $wasteRate);
         $eckGlueGross = $eckGlueNet * (1 + $wasteRate);
@@ -97,13 +114,13 @@ class HoneycombCalculatorService
         $lamHours = 0.0;
 
         if ($isLaminated) {
-            $lamPaperNet = $targetAreaM2 * (($topPaper['gsm'] + $bottomPaper['gsm']) / 1000);
+            $lamPaperNet = $productionAreaM2 * (($topPaper['gsm'] + $bottomPaper['gsm']) / 1000);
             $lamPaperGross = $lamPaperNet * (1 + $wasteRate);
             $lamGlueNet = ($eckPaperNet + $eckGlueNet) * 0.25;
             $lamGlueGross = $lamGlueNet * (1 + $wasteRate);
 
             $boardWidthM = $geometry['width_out_mm'] / 1000;
-            $lamLengthM = $boardWidthM > 0 ? ($targetAreaM2 / $boardWidthM) * (1 + $wasteRate) : 0;
+            $lamLengthM = $boardWidthM > 0 ? ($productionAreaM2 / $boardWidthM) * (1 + $wasteRate) : 0;
             $lamSpeed = round(max(
                 (float) $sim['lam_speed_min'],
                 min(
@@ -134,6 +151,7 @@ class HoneycombCalculatorService
         ];
         $assemblyHours = 0.0;
         $assemblyGlueNet = 0.0;
+        $assemblyCapacityPerHour = 0.0;
 
         if ($isAssembling && $remainingQty > 0) {
             $cutting = $this->nestedCutting(
@@ -152,6 +170,7 @@ class HoneycombCalculatorService
         }
 
         // --- Stasiun Siku / Angleboard ---
+        $sikuCapacity = 0.0;
         $siku = [
             'chip_width_mm' => 0.0,
             'linear_width_mm' => 0.0,
@@ -217,23 +236,49 @@ class HoneycombCalculatorService
                 ? 0.0
                 : ($totalCuts / max(1.0, $eckEffectiveCapacity)) / 60;
 
-            $stations[] = $this->station('ECK', $eckHours + ($isHoneycomb ? $prepHours : $prepHours * 0.5), (int) $sim['eck_sdm'], 1.0, 1.0);
+            $stations[] = $this->station('ECK', $eckHours + ($isHoneycomb ? $prepHours : $prepHours * 0.5), (int) $sim['eck_sdm'], 1.0, 1.0, [
+                'speed' => $eckSpeed, 'speed_unit' => 'strip/menit',
+                'capacity' => round($eckEffectiveCapacity, 1), 'capacity_unit' => 'potong/jam',
+                'lines' => max(1, (int) $sim['eck_rolls']),
+                'extra' => number_format($totalPlies, 0, ',', '.').' ply → '.number_format($totalCuts, 0, ',', '.').' potong',
+            ]);
         }
 
         if ($isLaminated) {
-            $stations[] = $this->station('LAMINATING', $lamHours + $prepHours * 0.5, (int) $sim['lam_sdm'], 0.95, 0.90);
+            $stations[] = $this->station('LAMINATING', $lamHours + $prepHours * 0.5, (int) $sim['lam_sdm'], 0.95, 0.90, [
+                'speed' => $lamSpeed, 'speed_unit' => 'm/menit',
+                'capacity' => round($lamEffectiveCapacity, 1), 'capacity_unit' => 'm/jam',
+                'lines' => max(1, (int) $sim['lam_lines']),
+                'extra' => 'Lari '.number_format($lamLengthM, 0, ',', '.').' m @ lebar '
+                    .number_format($boardLayout['laminating_width_mm'], 0, ',', '.').' mm',
+            ]);
         }
 
         if ($isAssembling) {
-            $stations[] = $this->station('CUTTING', $cutting['hours_wall'] + $prepHours * 0.3, (int) $sim['pot_sdm'], 0.45, 0.40);
+            $stations[] = $this->station('CUTTING', $cutting['hours_wall'] + $prepHours * 0.3, (int) $sim['pot_sdm'], 0.45, 0.40, [
+                'speed' => $cutting['speed'], 'speed_unit' => 'm/menit',
+                'capacity' => round($cutting['speed'] * ((float) $sim['pot_eff'] / 100), 1), 'capacity_unit' => 'm/jam',
+                'lines' => max(1, (int) $sim['pot_machines']),
+                'extra' => number_format($cutting['master_boards_needed'], 0, ',', '.').' papan induk',
+            ]);
         }
 
         if ($type === 'PALLET' || $type === 'ASSEMBLING') {
-            $stations[] = $this->station('ASSEMBLING', $assemblyHours + $prepHours * 0.3, (int) $sim['asm_sdm'], 0.25, 0.15);
+            $stations[] = $this->station('ASSEMBLING', $assemblyHours + $prepHours * 0.3, (int) $sim['asm_sdm'], 0.25, 0.15, [
+                'speed' => null, 'speed_unit' => null,
+                'capacity' => round($assemblyCapacityPerHour, 1), 'capacity_unit' => 'set/jam',
+                'lines' => max(1, (int) $sim['asm_lines']),
+                'extra' => $componentPerSet.' komponen/set',
+            ]);
         }
 
         if ($isSiku) {
-            $stations[] = $this->station('ANGLEBOARD', $siku['hours'] + $prepHours, (int) $sim['siku_sdm'], 0.70, 0.65);
+            $stations[] = $this->station('ANGLEBOARD', $siku['hours'] + $prepHours, (int) $sim['siku_sdm'], 0.70, 0.65, [
+                'speed' => $siku['speed'], 'speed_unit' => 'm/menit',
+                'capacity' => round($sikuCapacity, 1), 'capacity_unit' => 'm/jam',
+                'lines' => max(1, (int) $sim['siku_lines']),
+                'extra' => number_format($siku['length_m'], 0, ',', '.').' m',
+            ]);
         }
 
         $totalLeadHours = array_sum(array_column($stations, 'hours'));
@@ -264,7 +309,10 @@ class HoneycombCalculatorService
 
         $packing = $this->palletPacking([
             'product_type' => $type,
+            // Core ECK dipacking per layer, bukan per m2, sehingga jumlah layer
+            // hasil konversi area yang dipakai untuk menghitung palet.
             'quantity' => $quantity,
+            'layers' => $type === 'CORE' ? $layersRounded : null,
             'length_mm' => $lengthMm,
             'width_mm' => $widthMm,
             'thickness_mm' => $thicknessMm,
@@ -291,20 +339,22 @@ class HoneycombCalculatorService
             'paper' => $corePaper,
             'geometry' => $geometry,
             'target_area_m2' => round($targetAreaM2, 4),
+            'material_area_m2' => round($productionAreaM2, 4),
+            'board_layout' => $boardLayout,
             'layers_exact' => round($layersExact, 4),
             'layers_rounded' => $layersRounded,
             'layers_per_pallet' => $layersPerPallet,
             'full_pallets' => $fullPallets,
             'remaining_layers' => $remainLayers,
-            'pallet_status' => $remainLayers === 0
-                ? "{$fullPallets} palet pas (0 layer lebih)"
-                : "{$fullPallets} palet lebih {$remainLayers} layer",
+            'pallet_status' => static::palletStatusText($fullPallets, $remainLayers, $layersPerPallet, 'layer'),
             'pallets_total' => max(1, (int) ceil($layersRounded / $layersPerPallet)),
             'stack_height_mm' => round(min($layersRounded, $layersPerPallet) * $thicknessMm, 1),
             'area_paper_per_layer_m2' => round($areaPaperPerLayer, 4),
             'core_paper_net_kg' => round($coreNet, 4),
             'skin_paper_net_kg' => round($skinNet, 4),
             'glue_net_kg' => round($glueNet, 4),
+            'glue_kg_per_m2' => round((float) $coreGlue['kg_per_m2'], 4),
+            'glue_application' => $coreGlue,
             'total_net_fg_kg' => round($totalNetFgKg, 4),
             'core_paper_gross_kg' => round($coreGross, 4),
             'skin_paper_gross_kg' => round($skinGross, 4),
@@ -362,15 +412,72 @@ class HoneycombCalculatorService
         return $requirements;
     }
 
-    private function station(string $process, float $hours, int $sdm, float $opexFactor, float $capexFactor): array
+    private function station(string $process, float $hours, int $sdm, float $opexFactor, float $capexFactor, array $detail = []): array
     {
-        return [
+        return array_merge([
             'process' => $process,
             'name' => self::PROCESS_NAMES[$process] ?? $process,
             'hours' => round(max(0, $hours), 4),
             'sdm' => max(1, $sdm),
             'opex_factor' => $opexFactor,
             'capex_factor' => $capexFactor,
+            'speed' => null,
+            'speed_unit' => null,
+            'capacity' => null,
+            'capacity_unit' => null,
+            'lines' => null,
+            'extra' => null,
+        ], $detail);
+    }
+
+    /**
+     * Kesesuaian lebar produk dengan lebar jadi ECK (W_out).
+     *
+     * Mesin ECK hanya menghasilkan lembaran selebar W_out (lebar roll × faktor
+     * ekspansi × k_factor kertas). Papan yang lebih lebar harus disambung
+     * beberapa jalur, sehingga lebar laminating = jalur × W_out dan menyisakan
+     * trim di tepi.
+     */
+    private function boardLayout(
+        float $widthMm, float $lengthMm, float $quantity, array $geometry,
+        array $paper, bool $isLaminated, bool $isAssembling
+    ): array {
+        $eckWidthMm = max(0.1, (float) $geometry['width_out_mm']);
+        $isFlatBoard = $isLaminated && ! $isAssembling;
+        $lanes = $isFlatBoard ? max(1, (int) ceil($widthMm / $eckWidthMm)) : 1;
+        $laminatingWidthMm = $isFlatBoard ? $lanes * $eckWidthMm : $eckWidthMm;
+        $trimWidthMm = $isFlatBoard ? max(0, $laminatingWidthMm - $widthMm) : 0.0;
+        $trimAreaM2 = $isFlatBoard ? $quantity * ($lengthMm / 1000) * ($trimWidthMm / 1000) : 0.0;
+        $fits = $widthMm <= $eckWidthMm + 0.5;
+
+        $ratio = (float) $geometry['expansion_ratio'] * ((float) ($paper['k_factor'] ?: 1));
+        $requiredRollMm = $isLaminated && $ratio > 0 ? (int) ceil($widthMm / $ratio) : 0;
+
+        $message = null;
+
+        if ($isLaminated && ! $fits) {
+            $message = 'Lebar papan '.number_format($widthMm, 0, ',', '.').' mm melebihi lebar jadi ECK '
+                .number_format($eckWidthMm, 1, ',', '.').' mm. '
+                .($isFlatBoard
+                    ? 'Papan harus disambung '.$lanes.' jalur (lebar laminating '
+                        .number_format($laminatingWidthMm, 0, ',', '.').' mm, trim '
+                        .number_format($trimWidthMm, 0, ',', '.').' mm/lembar), atau pakai lebar roll minimal '
+                        .number_format($requiredRollMm, 0, ',', '.').' mm.'
+                    : 'Periksa dimensi komponen atau pakai lebar roll minimal '
+                        .number_format($requiredRollMm, 0, ',', '.').' mm.');
+        }
+
+        return [
+            'is_flat_board' => $isFlatBoard,
+            'fits' => $fits,
+            'eck_width_mm' => round($eckWidthMm, 2),
+            'product_width_mm' => round($widthMm, 2),
+            'required_roll_mm' => $requiredRollMm,
+            'lanes' => $lanes,
+            'laminating_width_mm' => round($laminatingWidthMm, 2),
+            'trim_width_mm' => round($trimWidthMm, 2),
+            'trim_area_m2' => round($trimAreaM2, 4),
+            'message' => $message,
         ];
     }
 
@@ -430,7 +537,7 @@ class HoneycombCalculatorService
                 'PALLET' => $quantity * max(1, (int) floor(800 / max(1, $thicknessMm))) * $areaPerLayer,
                 default => $quantity,
             },
-            in_array($type, ['BOARD', 'PALLET', 'DIE_CUT', 'EDGE_PROTECTOR'], true) => match ($unit) {
+            in_array($type, ['BOARD', 'PALLET', 'DIE_CUT', 'PAPAN_KECIL', 'EDGE_PROTECTOR'], true) => match ($unit) {
                 'METER' => $quantity * ($lengthMm / 1000),
                 'PALLET' => $boardArea * $quantity * max(1, (int) floor(1000 / max(1, $thicknessMm))),
                 default => $boardArea * $quantity,
@@ -547,7 +654,11 @@ class HoneycombCalculatorService
         if ($type === 'CORE') {
             $thickness = max(1, (float) ($input['thickness_mm'] ?? 18.5));
             $maxLayers = max(1, (int) floor(($pallet['eck_max_height_mm'] ?? 800) / $thickness));
-            $layers = (int) ceil($qty);
+            // `layers` = jumlah layer hasil konversi (m2/layer, layer, palet).
+            // Fallback ke kuantitas mentah bila pemanggil belum mengonversi.
+            $layers = isset($input['layers']) && $input['layers'] !== null
+                ? (int) ceil((float) $input['layers'])
+                : (int) ceil($qty);
             $full = intdiv($layers, $maxLayers);
             $remain = $layers % $maxLayers;
             $total = $layers > 0 ? (int) ceil($layers / $maxLayers) : 0;
@@ -565,9 +676,7 @@ class HoneycombCalculatorService
                 'max_height_mm' => 800,
                 'is_oversize' => false,
                 'unit_label' => 'layer',
-                'status' => $layers === 0 ? '0 palet' : ($remain === 0
-                    ? "{$full} palet pas (0 layer lebih)"
-                    : "{$full} palet lebih {$remain} layer"),
+                'status' => static::palletStatusText($full, $remain, $maxLayers, 'layer'),
             ];
         }
 
@@ -621,51 +730,173 @@ class HoneycombCalculatorService
         ];
     }
 
-    /** Resolusi cell: input array -> tabel core_cell_factors -> config. */
+    /**
+     * Teks status palet: palet penuh + sisa layer/unit. Palet yang belum penuh
+     * tetap dihitung sebagai 1 palet supaya jumlah palet tidak terbaca nol.
+     */
+    public static function palletStatusText(int $fullPallets, int $remain, int $perPallet, string $unit = 'layer'): string
+    {
+        $perPallet = max(1, $perPallet);
+
+        if ($fullPallets <= 0 && $remain <= 0) {
+            return '0 palet';
+        }
+
+        if ($remain === 0) {
+            return "{$fullPallets} palet pas (0 {$unit} lebih)";
+        }
+
+        if ($fullPallets === 0) {
+            return "1 palet ({$remain} dari {$perPallet} {$unit})";
+        }
+
+        return "{$fullPallets} palet lebih {$remain} {$unit}";
+    }
+
+    /**
+     * Kebutuhan lem inti per m² core dari geometri cell.
+     *
+     * Panjang garis lem per m² core = faktor_hex × tebal / pitch². Luas area
+     * pengeleman = panjang garis × lebar garis (rasio lebar terhadap pitch),
+     * lalu dikonversi ke kg memakai gramatur lem basah. Hasilnya kg/m² core.
+     */
+    public function coreGlueApplication(array $cell, float $thicknessMm): array
+    {
+        $glue = $this->config['glue_application'] ?? [];
+        $spreadGsm = max(0, (float) ($glue['core_spread_gsm'] ?? 150));
+        $lineRatio = max(0.01, (float) ($glue['glue_line_width_ratio'] ?? 0.20));
+        $lineFactor = max(1, (float) ($glue['glue_line_factor'] ?? 2.31));
+
+        $pitchMm = max(0.1, (float) $cell['cell_size_mm']);
+        $lineWidthMm = $pitchMm * $lineRatio;
+        $pitchM = $pitchMm / 1000;
+        $thicknessM = max(0.001, $thicknessMm / 1000);
+
+        $glueLineLengthPerM2 = $lineFactor * $thicknessM / ($pitchM * $pitchM);
+        $bondedAreaPerM2 = $glueLineLengthPerM2 * ($lineWidthMm / 1000);
+        $kgPerM2 = $bondedAreaPerM2 * ($spreadGsm / 1000);
+
+        return [
+            'pitch_mm' => round($pitchMm, 2),
+            'glue_line_width_mm' => round($lineWidthMm, 2),
+            'glue_line_length_m_per_m2' => round($glueLineLengthPerM2, 2),
+            'bonded_area_m2_per_m2' => round($bondedAreaPerM2, 4),
+            'spread_gsm' => $spreadGsm,
+            'kg_per_m2' => round($kgPerM2, 4),
+        ];
+    }
+
+    /**
+     * Resolusi cell: ukuran cell yang diketik manual -> tabel core_cell_factors
+     * -> config. Bila `cell_size_mm` berbeda nyata dari kode cell, ukuran yang
+     * diketik menang (dipetakan ke cell terdekat) supaya harga ikut berubah.
+     */
     public function resolveCell(array $input): array
     {
         $code = $input['cell_code'] ?? null;
-        $size = isset($input['cell_size_mm']) ? (float) $input['cell_size_mm'] : null;
+        $size = isset($input['cell_size_mm']) && (float) $input['cell_size_mm'] > 0
+            ? (float) $input['cell_size_mm']
+            : null;
 
-        if ($code) {
-            try {
-                $factor = CoreCellFactor::query()->where('code', $code)->first();
-                if ($factor) {
-                    return [
-                        'code' => $factor->code,
-                        'cell_size_mm' => (float) $factor->cell_size_mm,
-                        'b_factor' => (float) $factor->b_factor,
-                        'f_factor' => (float) $factor->f_factor,
-                        'alpha_deg' => (float) $factor->alpha_deg,
-                        'pipe_label' => $factor->pipe_label,
-                    ];
-                }
-            } catch (\Throwable) {
-                // Tabel belum tersedia (mis. saat unit test murni) -> pakai config.
-            }
+        $resolved = $this->cellFromDatabase($code) ?? $this->cellFromConfig($code);
+
+        if ($size && (! $resolved || abs($resolved['cell_size_mm'] - $size) > 0.5)) {
+            $resolved = $this->cellBySize($size) ?? $resolved;
         }
 
-        $cells = $this->config['cells'] ?? [];
-        $fallback = $cells[$code] ?? null;
-
-        if (! $fallback && $size) {
-            $fallback = collect($cells)->first(
-                fn ($cell) => abs((float) $cell['cell_size_mm'] - $size) < 0.01
-            );
-        }
-
-        $fallback ??= $cells['BL'] ?? [
-            'code' => 'BL', 'cell_size_mm' => 15, 'b' => 6.66, 'f' => 10.31,
-            'alpha' => 59.5, 'pipe' => 'PIPA-2 (Medium Cell)',
+        $resolved ??= $this->cellBySize($size) ?? $this->cellFromConfig('BL') ?? [
+            'code' => 'BL', 'cell_size_mm' => 15.0, 'b_factor' => 6.66, 'f_factor' => 10.31,
+            'alpha_deg' => 59.5, 'pipe_label' => 'PIPA-2 (Medium Cell)',
         ];
 
         return [
+            'code' => $resolved['code'],
+            'cell_size_mm' => (float) $resolved['cell_size_mm'],
+            'b_factor' => (float) $resolved['b_factor'],
+            'f_factor' => (float) $resolved['f_factor'],
+            'alpha_deg' => (float) $resolved['alpha_deg'],
+            'pipe_label' => $resolved['pipe_label'] ?? null,
+        ];
+    }
+
+    private function cellFromDatabase(?string $code): ?array
+    {
+        if (! $code) {
+            return null;
+        }
+
+        try {
+            $factor = CoreCellFactor::query()->where('code', $code)->first();
+        } catch (\Throwable) {
+            // Tabel belum tersedia (mis. saat unit test murni) -> pakai config.
+            return null;
+        }
+
+        return $factor ? [
+            'code' => $factor->code,
+            'cell_size_mm' => (float) $factor->cell_size_mm,
+            'b_factor' => (float) $factor->b_factor,
+            'f_factor' => (float) $factor->f_factor,
+            'alpha_deg' => (float) $factor->alpha_deg,
+            'pipe_label' => $factor->pipe_label,
+        ] : null;
+    }
+
+    private function cellFromConfig(?string $code): ?array
+    {
+        $fallback = $code ? ($this->config['cells'][$code] ?? null) : null;
+
+        return $fallback ? [
             'code' => $fallback['code'],
             'cell_size_mm' => (float) $fallback['cell_size_mm'],
             'b_factor' => (float) $fallback['b'],
             'f_factor' => (float) $fallback['f'],
             'alpha_deg' => (float) $fallback['alpha'],
             'pipe_label' => $fallback['pipe'] ?? null,
+        ] : null;
+    }
+
+    /** Cell dengan ukuran terdekat (toleransi 0,5 mm) dari master/ config. */
+    private function cellBySize(?float $size): ?array
+    {
+        if (! $size) {
+            return null;
+        }
+
+        try {
+            $factor = CoreCellFactor::query()
+                ->orderByRaw('ABS(cell_size_mm - ?)', [$size])
+                ->first();
+
+            if ($factor && abs((float) $factor->cell_size_mm - $size) <= 2.0) {
+                return [
+                    'code' => $factor->code,
+                    'cell_size_mm' => (float) $factor->cell_size_mm,
+                    'b_factor' => (float) $factor->b_factor,
+                    'f_factor' => (float) $factor->f_factor,
+                    'alpha_deg' => (float) $factor->alpha_deg,
+                    'pipe_label' => $factor->pipe_label,
+                ];
+            }
+        } catch (\Throwable) {
+            // Tabel belum tersedia -> cari di config.
+        }
+
+        $cells = collect($this->config['cells'] ?? [])
+            ->sortBy(fn ($cell) => abs((float) $cell['cell_size_mm'] - $size));
+        $nearest = $cells->first();
+
+        if (! $nearest || abs((float) $nearest['cell_size_mm'] - $size) > 2.0) {
+            return null;
+        }
+
+        return [
+            'code' => $nearest['code'],
+            'cell_size_mm' => (float) $nearest['cell_size_mm'],
+            'b_factor' => (float) $nearest['b'],
+            'f_factor' => (float) $nearest['f'],
+            'alpha_deg' => (float) $nearest['alpha'],
+            'pipe_label' => $nearest['pipe'] ?? null,
         ];
     }
 

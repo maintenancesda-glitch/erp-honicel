@@ -41,14 +41,25 @@
                     <td>
                         <strong>{{ $item->description }}</strong><br>
                         <span class="muted">
-                            {{ number_format((float) $item->length_mm, 0) }} x {{ number_format((float) $item->width_mm, 0) }} x {{ number_format((float) $item->thickness_mm, 1) }} mm
-                            • Cell {{ $item->cell_code ?? '-' }} ({{ number_format((float) $item->cell_size_mm, 0) }} mm)
-                            • Core: {{ $item->corePaper?->name ?? '-' }}
-                            @if ($item->topPaper) • Top: {{ $item->topPaper->name }} @endif
-                            @if ($item->bottomPaper) • Bottom: {{ $item->bottomPaper->name }} @endif
+                            @if ($item->product_category === 'CORE')
+                                Honeycomb Core • Tebal {{ number_format((float) $item->thickness_mm, 1) }} mm
+                                • Cell {{ $item->cell_code ?? '-' }} ({{ number_format((float) $item->cell_size_mm, 0) }} mm)
+                                • Kertas Core: {{ $item->corePaper?->name ?? '-' }}
+                            @elseif ($item->product_category === 'EDGE_PROTECTOR')
+                                Siku {{ number_format((float) $item->side_a_mm, 0) }} x {{ number_format((float) $item->side_b_mm, 0) }} x {{ number_format((float) $item->thickness_mm, 1) }} mm
+                                • Panjang {{ number_format((float) $item->length_mm, 0) }} mm
+                                • Chip: {{ $item->corePaper?->name ?? '-' }}
+                                @if ($item->topPaper) • Linear: {{ $item->topPaper->name }} @endif
+                            @else
+                                {{ number_format((float) $item->length_mm, 0) }} x {{ number_format((float) $item->width_mm, 0) }} x {{ number_format((float) $item->thickness_mm, 1) }} mm
+                                • Cell {{ $item->cell_code ?? '-' }} ({{ number_format((float) $item->cell_size_mm, 0) }} mm)
+                                • Core: {{ $item->corePaper?->name ?? '-' }}
+                                @if ($item->topPaper) • Top: {{ $item->topPaper->name }} @endif
+                                @if ($item->bottomPaper) • Bottom: {{ $item->bottomPaper->name }} @endif
+                            @endif
                         </span>
                     </td>
-                    <td class="right">{{ number_format((float) $item->quantity, 2, ',', '.') }} {{ $item->unit }}</td>
+                    <td class="right">{{ number_format((float) $item->quantity, 2, ',', '.') }} {{ ['M2' => 'm²', 'SET' => 'Set', 'PCS' => 'Pcs', 'METER' => 'Meter', 'LAYER' => 'Layer', 'PALLET' => 'Pallet'][$item->unit] ?? $item->unit }}</td>
                     <td class="right">{{ number_format((float) $item->est_total_weight_kg, 4, ',', '.') }}</td>
                     <td class="right">{{ number_format((float) $item->est_hpp_per_pcs, 2, ',', '.') }}</td>
                     <td class="right">{{ number_format((float) $item->selling_price_per_pcs, 2, ',', '.') }}</td>

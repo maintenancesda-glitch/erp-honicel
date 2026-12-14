@@ -3,7 +3,9 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Concerns\HasGuardedDelete;
+use App\Filament\Pages\BatchDetail;
 use App\Filament\Resources\ProductionLogResource\Pages;
+use App\Models\Material;
 use App\Models\ProductionLog;
 use App\Models\WorkOrder;
 use App\Services\WorkOrderService;
@@ -15,6 +17,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 
 class ProductionLogResource extends Resource
@@ -63,7 +66,7 @@ class ProductionLogResource extends Resource
                 Forms\Components\TextInput::make('downtime_minutes')->label('Downtime (menit)')->numeric()->default(0)->live(onBlur: true),
                 Forms\Components\TextInput::make('run_minutes')
                     ->label('Waktu Jalan Mesin (menit)')
-                    ->numeric()->minValue(0)->maxValue(\App\Models\ProductionLog::SHIFT_MINUTES)
+                    ->numeric()->minValue(0)->maxValue(ProductionLog::SHIFT_MINUTES)
                     ->helperText('Waktu mesin benar-benar berjalan pada shift ini. Kosongkan bila tidak dicatat — OEE memakai 480 menit − downtime.'),
                 Forms\Components\Select::make('downtime_category')->label('Kategori Kendala')
                     ->options(ProductionLog::DOWNTIME_CATEGORIES)
@@ -130,8 +133,7 @@ class ProductionLogResource extends Resource
                 Forms\Components\TextInput::make('good_qty')
                     ->label(fn (Get $get) => 'Hasil FG ('.static::unitLabel($get('work_order_id')).')')
                     ->helperText(fn (Get $get) => static::unitHelper($get('work_order_id'), $get('good_qty')))
-                    ->numeric()->required()->live(onBlur: true)
-                , Forms\Components\TextInput::make('reject_qty')
+                    ->numeric()->required()->live(onBlur: true), Forms\Components\TextInput::make('reject_qty')
                     ->label(fn (Get $get) => 'Reject ('.static::unitLabel($get('work_order_id')).')')
                     ->numeric()->default(0),
                 Forms\Components\TextInput::make('good_weight_kg')->label('Berat FG (kg)')->numeric()->step('0.0001')->live(onBlur: true)->required()->helperText('Diisi manual sesuai berat aktual hasil timbangan operator.'),
@@ -142,18 +144,18 @@ class ProductionLogResource extends Resource
             Forms\Components\Section::make('Pemakaian Bahan Aktual')
                 ->description('Diisi manual oleh operator/admin produksi sesuai pemakaian aktual di mesin (hasil timbangan atau catatan material keluar gudang). Nilai rencana SPK tidak dipakai otomatis.')
                 ->columns(3)->schema([
-                Forms\Components\TextInput::make('core_paper_used_kg')
-                    ->label(fn (Get $get) => static::coreUsageLabel(static::machineProcessType($get)))
-                    ->numeric()->step('0.0001')->default(0)->live(onBlur: true),
-                Forms\Components\TextInput::make('skin_paper_used_kg')
-                    ->label(fn (Get $get) => static::skinUsageLabel(static::machineProcessType($get)))
-                    ->numeric()->step('0.0001')->default(0)->live(onBlur: true)
-                    ->visible(fn (Get $get) => static::processUsesSkinPaper(static::machineProcessType($get))),
-                Forms\Components\TextInput::make('glue_used_kg')->label('Lem Dipakai (kg)')
-                    ->numeric()->step('0.0001')->default(0)->live(onBlur: true)
-                    ->visible(fn (Get $get) => static::processUsesGlue(static::machineProcessType($get))),
-                Forms\Components\Textarea::make('issue_notes')->label('Kendala / Catatan')->columnSpanFull(),
-            ]),
+                    Forms\Components\TextInput::make('core_paper_used_kg')
+                        ->label(fn (Get $get) => static::coreUsageLabel(static::machineProcessType($get)))
+                        ->numeric()->step('0.0001')->default(0)->live(onBlur: true),
+                    Forms\Components\TextInput::make('skin_paper_used_kg')
+                        ->label(fn (Get $get) => static::skinUsageLabel(static::machineProcessType($get)))
+                        ->numeric()->step('0.0001')->default(0)->live(onBlur: true)
+                        ->visible(fn (Get $get) => static::processUsesSkinPaper(static::machineProcessType($get))),
+                    Forms\Components\TextInput::make('glue_used_kg')->label('Lem Dipakai (kg)')
+                        ->numeric()->step('0.0001')->default(0)->live(onBlur: true)
+                        ->visible(fn (Get $get) => static::processUsesGlue(static::machineProcessType($get))),
+                    Forms\Components\Textarea::make('issue_notes')->label('Kendala / Catatan')->columnSpanFull(),
+                ]),
             Forms\Components\Placeholder::make('mass_balance_banner')
                 ->label('Neraca Massa (Mass Balance)')
                 ->columnSpanFull()
@@ -168,17 +170,17 @@ class ProductionLogResource extends Resource
                         'trim_weight_kg' => $get('trim_weight_kg'),
                         'reject_weight_kg' => $get('reject_weight_kg'),
                     ];
-                    $balance = \App\Models\ProductionLog::massBalanceFor($data);
+                    $balance = ProductionLog::massBalanceFor($data);
 
                     if ($balance['skipped']) {
-                        return new \Illuminate\Support\HtmlString(
+                        return new HtmlString(
                             '<div style="background:#f3f4f6;border:1px solid #d1d5db;border-radius:8px;padding:10px 14px;font-size:12px;color:#374151;">'
                             .'Mesin Press BS — neraca massa dilewati (input berupa limbah baled).</div>'
                         );
                     }
 
                     if ($balance['input'] <= 0) {
-                        return new \Illuminate\Support\HtmlString(
+                        return new HtmlString(
                             '<div style="background:#f3f4f6;border:1px solid #d1d5db;border-radius:8px;padding:10px 14px;font-size:12px;color:#374151;">'
                             .'Pemakaian bahan aktual belum diisi — neraca massa dihitung setelah kertas dan lem aktual diinput operator.</div>'
                         );
@@ -194,7 +196,7 @@ class ProductionLogResource extends Resource
                         : '⚠ PERINGATAN: Selisih Material '.
                             number_format($balance['diff_pct'], 2, ',', '.').'% Melebihi Toleransi ±5%!';
 
-                    return new \Illuminate\Support\HtmlString(
+                    return new HtmlString(
                         '<div style="background:'.$bg.';border:1px solid '.$border.';border-radius:8px;padding:10px 14px;font-size:12px;color:'.$color.';">'
                         .'<div style="font-weight:700;">'.$status.'</div>'
                         .'<div style="margin-top:4px;opacity:0.85;">Total Input Material: '.number_format($balance['input'], 2, ',', '.').
@@ -208,7 +210,7 @@ class ProductionLogResource extends Resource
                 ->label('Alasan Selisih (wajib bila selisih > 5%)')
                 ->columnSpanFull()
                 ->visible(function (Get $get) {
-                    $balance = \App\Models\ProductionLog::massBalanceFor([
+                    $balance = ProductionLog::massBalanceFor([
                         'machine_name' => $get('machine_name'),
                         'core_paper_used_kg' => $get('core_paper_used_kg'),
                         'skin_paper_used_kg' => $get('skin_paper_used_kg'),
@@ -218,10 +220,11 @@ class ProductionLogResource extends Resource
                         'trim_weight_kg' => $get('trim_weight_kg'),
                         'reject_weight_kg' => $get('reject_weight_kg'),
                     ]);
+
                     return ! $balance['skipped'] && ! $balance['within_tolerance'];
                 })
                 ->required(function (Get $get) {
-                    $balance = \App\Models\ProductionLog::massBalanceFor([
+                    $balance = ProductionLog::massBalanceFor([
                         'machine_name' => $get('machine_name'),
                         'core_paper_used_kg' => $get('core_paper_used_kg'),
                         'skin_paper_used_kg' => $get('skin_paper_used_kg'),
@@ -231,6 +234,7 @@ class ProductionLogResource extends Resource
                         'trim_weight_kg' => $get('trim_weight_kg'),
                         'reject_weight_kg' => $get('reject_weight_kg'),
                     ]);
+
                     return ! $balance['skipped'] && ! $balance['within_tolerance'];
                 }),
         ]);
@@ -531,7 +535,7 @@ class ProductionLogResource extends Resource
     /** Pilihan material core/skin sesuai mesin (Laminating dan Mesin Siku). */
     protected static function materialFields(string $process): array
     {
-        $options = fn (?string $paperType = null) => \App\Models\Material::query()
+        $options = fn (?string $paperType = null) => Material::query()
             ->where('category', 'PAPER_ROLL')
             ->when($paperType, fn ($query) => $query->where('paper_type', $paperType))
             ->orderBy('name')
@@ -612,6 +616,13 @@ class ProductionLogResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('log_date')->label('Tanggal')->date('d/m/Y')->sortable(),
+                Tables\Columns\TextColumn::make('batch_number')->label('Batch')
+                    ->searchable()->copyable()->placeholder('—')
+                    ->description('Klik untuk membuka kartu batch + QR')
+                    ->url(fn (ProductionLog $record) => $record->batch_number
+                        ? BatchDetail::getUrl(['batchNumber' => $record->batch_number])
+                        : null)
+                    ->openUrlInNewTab(),
                 Tables\Columns\TextColumn::make('workOrder.number')->label('SPK')->searchable(),
                 Tables\Columns\TextColumn::make('shift')->label('Shift'),
                 Tables\Columns\TextColumn::make('leader_name')->label('Leader'),
@@ -630,6 +641,12 @@ class ProductionLogResource extends Resource
                     ->colors(['gray' => 'DRAFT', 'success' => 'POSTED']),
             ])
             ->actions([
+                Tables\Actions\Action::make('label')
+                    ->label('Label QR')
+                    ->icon('heroicon-o-qr-code')
+                    ->color('gray')
+                    ->url(fn (ProductionLog $record) => route('production-logs.label', $record))
+                    ->openUrlInNewTab(),
                 Tables\Actions\Action::make('pdf')
                     ->label('Cetak PDF')
                     ->icon('heroicon-o-printer')
@@ -652,10 +669,10 @@ class ProductionLogResource extends Resource
                         try {
                             app(WorkOrderService::class)->postProductionLog($record);
                             Notification::make()->title('Laporan diposting, stok bahan & FG diperbarui')->success()->send();
-                            \Illuminate\Support\Facades\Log::info('ProductionLog posted', ['log_id' => $record->id]);
+                            Log::info('ProductionLog posted', ['log_id' => $record->id]);
                         } catch (\Throwable $e) {
                             Notification::make()->title('Gagal posting')->body($e->getMessage())->danger()->send();
-                            \Illuminate\Support\Facades\Log::error('ProductionLog post failed', [
+                            Log::error('ProductionLog post failed', [
                                 'log_id' => $record->id,
                                 'error' => $e->getMessage(),
                             ]);

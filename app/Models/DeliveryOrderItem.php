@@ -16,6 +16,13 @@ class DeliveryOrderItem extends Model
         return ['quantity' => 'decimal:4', 'weight_kg' => 'decimal:4'];
     }
 
+    /** Total muatan surat jalan selalu mengikuti berat item yang tersimpan. */
+    protected static function booted(): void
+    {
+        static::saved(fn (self $item) => $item->deliveryOrder?->syncTotalWeight());
+        static::deleted(fn (self $item) => $item->deliveryOrder?->syncTotalWeight());
+    }
+
     public function deliveryOrder(): BelongsTo
     {
         return $this->belongsTo(DeliveryOrder::class);

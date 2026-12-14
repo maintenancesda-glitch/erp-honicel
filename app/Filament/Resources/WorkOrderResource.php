@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasGuardedDelete;
 use App\Filament\Resources\WorkOrderResource\Pages;
 use App\Filament\Resources\WorkOrderResource\RelationManagers\MaterialsRelationManager;
+use App\Models\SalesOrderItem;
 use App\Models\WorkOrder;
 use App\Services\DocumentNumberService;
 use App\Services\WorkOrderService;
@@ -16,6 +18,8 @@ use Filament\Tables\Table;
 
 class WorkOrderResource extends Resource
 {
+    use HasGuardedDelete;
+
     protected static ?string $model = WorkOrder::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
@@ -36,7 +40,24 @@ class WorkOrderResource extends Resource
                     ->default(fn () => app(DocumentNumberService::class)->generate('WO'))
                     ->required()->unique(ignoreRecord: true),
                 Forms\Components\Select::make('sales_order_item_id')->label('Item Sales Order')
-                    ->relationship('salesOrderItem', 'description')->searchable()->preload()->live(),
+                    ->relationship('salesOrderItem', 'description')
+                    ->getOptionLabelFromRecordUsing(fn (SalesOrderItem $record) => static::salesOrderItemLabel($record))
+                    ->getOptionLabelUsing(fn ($value) => ($item = SalesOrderItem::with('salesOrder')->find($value))
+                        ? static::salesOrderItemLabel($item)
+                        : null)
+                    ->searchable()
+                    ->getSearchResultsUsing(fn (string $search) => SalesOrderItem::query()
+                        ->with('salesOrder')
+                        ->where(fn ($query) => $query
+                            ->where('description', 'like', "%{$search}%")
+                            ->orWhereHas('salesOrder', fn ($so) => $so->where('number', 'like', "%{$search}%")))
+                        ->orderByDesc('id')
+                        ->limit(50)
+                        ->get()
+                        ->mapWithKeys(fn (SalesOrderItem $item) => [$item->id => static::salesOrderItemLabel($item)])
+                        ->all())
+                    ->preload()->live()
+                    ->helperText('Hanya baris item yang sudah tersimpan di Sales Order yang bisa dipilih. Item SO dibuat lewat konversi Quotation atau PO Customer.'),
                 Forms\Components\Select::make('product_id')->label('Produk Jadi')
                     ->relationship('product', 'name')->searchable()->preload(),
                 Forms\Components\TextInput::make('description')->label('Deskripsi Pekerjaan')->required()->columnSpan(2),
@@ -60,9 +81,11 @@ class WorkOrderResource extends Resource
                     'DRAFT' => 'Draft',
                     'APPROVED' => 'Disetujui',
                     'IN_PROGRESS' => 'Berjalan',
+                    'PARTIAL' => 'Selesai Sebagian (Partial)',
                     'COMPLETED' => 'Selesai',
                     'CANCELLED' => 'Batal',
-                ])->default('DRAFT')->required(),
+                ])->default('DRAFT')->required()
+                    ->helperText('Status terisi otomatis dari posting Laporan Produksi: hasil di bawah target menjadi "Selesai Sebagian", hasil mencapai target menjadi "Selesai". Stok barang jadi hanya bertambah dari Laporan Produksi.'),
                 Forms\Components\Textarea::make('notes')->label('Catatan PPIC')->columnSpanFull(),
             ]),
         ]);
@@ -83,10 +106,21 @@ class WorkOrderResource extends Resource
                 Tables\Columns\TextColumn::make('progress')->label('Progres')
                     ->state(fn (WorkOrder $record) => $record->progressPercentage().'%')
                     ->badge()->color(fn (WorkOrder $record) => $record->progressPercentage() >= 100 ? 'success' : 'warning'),
-                Tables\Columns\BadgeColumn::make('status')->label('Status')->colors([
+                Tables\Columns\BadgeColumn::make('status')->label('Status')
+                    ->formatStateUsing(fn (string $state) => match ($state) {
+                        'DRAFT' => 'Draft',
+                        'APPROVED' => 'Disetujui',
+                        'IN_PROGRESS' => 'Berjalan',
+                        'PARTIAL' => 'Selesai Sebagian',
+                        'COMPLETED' => 'Selesai',
+                        'CANCELLED' => 'Batal',
+                        default => $state,
+                    })
+                    ->colors([
                     'gray' => 'DRAFT',
                     'info' => 'APPROVED',
                     'warning' => 'IN_PROGRESS',
+                    'primary' => 'PARTIAL',
                     'success' => 'COMPLETED',
                     'danger' => 'CANCELLED',
                 ]),
@@ -94,11 +128,28 @@ class WorkOrderResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('status')->label('Status')->options([
                     'DRAFT' => 'Draft', 'APPROVED' => 'Disetujui', 'IN_PROGRESS' => 'Berjalan',
-                    'COMPLETED' => 'Selesai', 'CANCELLED' => 'Batal',
+                    'PARTIAL' => 'Selesai Sebagian', 'COMPLETED' => 'Selesai', 'CANCELLED' => 'Batal',
                 ]),
             ])
             ->actions([
-                Tables\Actions\EditAction::make()->modalWidth('5xl'),
+                Tables\Actions\ViewAction::make()->modalWidth('5xl'),
+                Tables\Actions\EditAction::make()->modalWidth('5xl')
+                    ->using(function (array $data, WorkOrder $record) {
+                        if (($data['status'] ?? null) === 'COMPLETED'
+                            && (float) $record->produced_qty < (float) $record->target_qty) {
+                            Notification::make()
+                                ->title('Status Selesai belum bisa dipakai')
+                                ->body('Hasil produksi baru '.number_format((float) $record->produced_qty, 0, ',', '.')
+                                    .' dari target '.number_format((float) $record->target_qty, 0, ',', '.')
+                                    .'. Status berubah otomatis setelah Laporan Produksi diposting; bila sisa target tidak dikerjakan, biarkan status "Selesai Sebagian".')
+                                ->danger()
+                                ->send();
+
+                            throw new \Filament\Support\Exceptions\Halt();
+                        }
+
+                        $record->update($data);
+                    }),
                 Tables\Actions\Action::make('approve')->label('Approve')->icon('heroicon-o-check-badge')
                     ->color('success')->requiresConfirmation()
                     ->visible(fn (WorkOrder $record) => in_array($record->status, ['DRAFT', 'APPROVED'], true))
@@ -114,8 +165,21 @@ class WorkOrderResource extends Resource
                     }),
                 Tables\Actions\Action::make('pdf')->label('Cetak SPK')->icon('heroicon-o-printer')->color('danger')
                     ->url(fn (WorkOrder $record) => route('work-orders.pdf', $record))->openUrlInNewTab(),
+                static::guardedDeleteAction(function (WorkOrder $record): void {
+                    if ($record->productionLogs()->exists()) {
+                        throw new \RuntimeException('SPK sudah punya laporan produksi. Hapus laporan produksinya terlebih dahulu.');
+                    }
+                }),
             ])
             ->defaultSort('scheduled_date', 'desc');
+    }
+
+    public static function salesOrderItemLabel(SalesOrderItem $item): string
+    {
+        $remaining = number_format($item->remainingToProduceQty(), 2, ',', '.');
+        $prefix = $item->salesOrder?->number ? $item->salesOrder->number.' — ' : '';
+
+        return "{$prefix}{$item->description} — sisa {$remaining} {$item->unit}";
     }
 
     public static function getRelations(): array

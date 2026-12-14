@@ -50,6 +50,9 @@ class SupplierDeliveryMemoResource extends Resource
                     ->options(fn (?SupplierDeliveryMemo $record) => app(SupplierDeliveryMemoService::class)->eligiblePurchaseOrders()
                         + ($record?->purchaseOrder ? [$record->purchase_order_id => $record->purchaseOrder->number] : []))
                     ->searchable()->required()->live()
+                    ->placeholder('Pilih PO yang akan diminta barangnya')
+                    ->helperText('Berisi PO berstatus Dipesan atau Diterima Sebagian yang memiliki material Paper Roll. PO berstatus Draft belum bisa dibuatkan memo — ubah dulu status PO menjadi Dipesan.')
+                    ->noSearchResultsMessage('Tidak ada PO yang cocok. PO harus berstatus Dipesan/Diterima Sebagian dan memiliki material Paper Roll.')
                     ->disabled(fn (?SupplierDeliveryMemo $record) => filled($record))
                     ->dehydrated(fn (?SupplierDeliveryMemo $record) => blank($record))
                     ->afterStateUpdated(function (?int $state, Set $set, Get $get) {
@@ -67,7 +70,16 @@ class SupplierDeliveryMemoResource extends Resource
                             return;
                         }
 
-                        $set('items', app(SupplierDeliveryMemoService::class)->paperRollItemRows($purchaseOrder));
+                        $rows = app(SupplierDeliveryMemoService::class)->paperRollItemRows($purchaseOrder);
+                        $set('items', $rows);
+
+                        if ($rows === []) {
+                            Notification::make()
+                                ->title('Tidak ada item yang bisa diminta')
+                                ->body('Semua material Paper Roll pada PO ini sudah diminta pada memo aktif lain atau sudah diterima.')
+                                ->warning()
+                                ->send();
+                        }
 
                         if (blank($get('requested_delivery_date')) && $purchaseOrder->expected_date) {
                             $set('requested_delivery_date', $purchaseOrder->expected_date->toDateString());

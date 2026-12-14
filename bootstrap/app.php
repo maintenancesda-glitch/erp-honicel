@@ -11,7 +11,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Percayai header X-Forwarded-* dari reverse proxy / tunnel (ngrok, localtunnel, cloudflare)
+        // agar Laravel mendeteksi HTTPS & host asli, bukan http://localhost.
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         \App\Exceptions\Handler::register($exceptions);

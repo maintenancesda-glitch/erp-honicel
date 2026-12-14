@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\DowntimeReport;
 use App\Filament\Pages\HppCalculator;
+use App\Filament\Pages\OeeReport;
+use App\Filament\Pages\ProductionReport;
 use App\Filament\Resources\CoreCellFactorResource;
 use App\Filament\Resources\CustomerPurchaseOrderResource;
 use App\Filament\Resources\DeliveryOrderResource;
@@ -21,7 +24,15 @@ use App\Filament\Resources\SalesOrderResource;
 use App\Filament\Resources\SalesOrderResource\Pages\ListSalesOrders;
 use App\Filament\Resources\WorkOrderResource;
 use App\Filament\Resources\WorkOrderResource\Pages\ManageWorkOrders;
+use App\Filament\Widgets\OeeGaugeWidget;
+use App\Models\CoreCellFactor;
+use App\Models\Customer;
+use App\Models\CustomerPurchaseOrder;
+use App\Models\GoodsReceipt;
 use App\Models\Material;
+use App\Models\PurchaseOrder;
+use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -144,9 +155,12 @@ class FilamentSmokeTest extends TestCase
             Livewire::test(ManageGoodsReceipts::class)->assertOk();
         }
 
+        // Semua menu kini terlihat untuk semua role, tetapi hak ubah tetap dibatasi.
         $this->actingAs(User::where('email', 'produksi1@honicel.co.id')->firstOrFail());
-        $this->assertFalse(PurchaseOrderResource::canViewAny());
-        $this->assertFalse(GoodsReceiptResource::canViewAny());
+        $this->assertTrue(PurchaseOrderResource::canViewAny());
+        $this->assertTrue(GoodsReceiptResource::canViewAny());
+        $this->assertFalse(PurchaseOrderResource::canEdit(new PurchaseOrder));
+        $this->assertFalse(GoodsReceiptResource::canEdit(new GoodsReceipt));
     }
 
     public function test_role_operasional_dapat_membuka_menu_sesuai_tugasnya(): void
@@ -157,6 +171,8 @@ class FilamentSmokeTest extends TestCase
             'marketing1@honicel.co.id' => [SalesOrderResource::class, ListSalesOrders::class],
             'ppic1@honicel.co.id' => [WorkOrderResource::class, ManageWorkOrders::class],
             'produksi1@honicel.co.id' => [ProductionLogResource::class, ManageProductionLogs::class],
+            // Produksi perlu membuka daftar SO untuk menerbitkan SPK (view only).
+            'produksi2@honicel.co.id' => [SalesOrderResource::class, ListSalesOrders::class],
             'gudang1@honicel.co.id' => [DeliveryOrderResource::class, ManageDeliveryOrders::class],
         ];
 
@@ -168,11 +184,47 @@ class FilamentSmokeTest extends TestCase
         }
     }
 
-    public function test_customer_po_dan_master_hanya_untuk_role_berwenang(): void
+    public function test_item_so_baru_tampil_di_form_spk(): void
     {
-        // Customer PO sebelumnya tidak punya policy sehingga semua role bisa membukanya.
+        $so = SalesOrder::create([
+            'number' => 'SO/TMP/SPK-1',
+            'customer_id' => Customer::firstOrFail()->id,
+            'order_date' => now()->toDateString(),
+            'status' => 'CONFIRMED',
+        ]);
+
+        SalesOrderItem::create([
+            'sales_order_id' => $so->id,
+            'description' => 'Item SO baru untuk SPK',
+            'length_mm' => 1000,
+            'width_mm' => 1000,
+            'thickness_mm' => 10,
+            'quantity' => 10,
+            'unit' => 'PCS',
+        ]);
+
+        Livewire::test(ManageWorkOrders::class)
+            ->mountAction('create')
+            ->assertSee('Item SO baru untuk SPK')
+            ->assertSee('sisa 10,00 PCS');
+    }
+
+    public function test_produksi_dapat_menerbitkan_spk_dari_menu_spk(): void
+    {
         $this->actingAs(User::where('email', 'produksi1@honicel.co.id')->firstOrFail());
-        $this->assertFalse(CustomerPurchaseOrderResource::canViewAny());
+
+        $this->assertTrue(WorkOrderResource::canCreate());
+        Livewire::test(ManageWorkOrders::class)
+            ->assertOk()
+            ->assertSee('Terbitkan SPK');
+    }
+
+    public function test_customer_po_dan_master_terlihat_tetapi_tidak_semua_bisa_mengubah(): void
+    {
+        // Semua role boleh melihat semua menu; hak ubah tetap sesuai role.
+        $this->actingAs(User::where('email', 'produksi1@honicel.co.id')->firstOrFail());
+        $this->assertTrue(CustomerPurchaseOrderResource::canViewAny());
+        $this->assertFalse(CustomerPurchaseOrderResource::canEdit(new CustomerPurchaseOrder));
 
         $this->actingAs(User::where('email', 'marketing1@honicel.co.id')->firstOrFail());
         $this->assertTrue(CustomerPurchaseOrderResource::canViewAny());
@@ -184,22 +236,64 @@ class FilamentSmokeTest extends TestCase
 
         $this->actingAs(User::where('email', 'ppic1@honicel.co.id')->firstOrFail());
         $this->assertTrue(ProductionLineResource::canViewAny());
-        $this->assertFalse(CoreCellFactorResource::canViewAny());
+        $this->assertTrue(CoreCellFactorResource::canViewAny());
+        $this->assertFalse(CoreCellFactorResource::canEdit(new CoreCellFactor));
     }
 
     public function test_halaman_oee_produksi_dapat_dirender(): void
     {
-        Livewire::test(\App\Filament\Pages\OeeReport::class)
+        Livewire::test(OeeReport::class)
             ->assertOk()
             ->assertSee('OEE')
-            ->set('month', '2026-12')
+            ->set('anchor', '2026-12-12')
             ->set('machine', 'ALL')
+            ->set('groupBy', 'line')
+            ->assertOk()
+            ->set('groupBy', 'shift')
+            ->assertOk()
+            ->set('granularity', 'yearly')
             ->assertOk();
+    }
+
+    public function test_halaman_rekap_produksi_dan_analisa_downtime_dapat_dirender(): void
+    {
+        Livewire::test(ProductionReport::class)
+            ->assertOk()
+            ->assertSee('Rekap')
+            ->set('granularity', 'weekly')
+            ->assertOk();
+
+        Livewire::test(DowntimeReport::class)
+            ->assertOk()
+            ->assertSee('Downtime')
+            ->set('granularity', 'daily')
+            ->assertOk();
+    }
+
+    public function test_halaman_laporan_hanya_untuk_admin_supervisor_dan_manager(): void
+    {
+        $pages = [OeeReport::class, ProductionReport::class, DowntimeReport::class];
+
+        foreach (['admin@honicel.co.id', 'supervisor@honicel.co.id', 'manager1@honicel.co.id'] as $email) {
+            $this->actingAs(User::where('email', $email)->firstOrFail());
+
+            foreach ($pages as $page) {
+                $this->assertTrue($page::canAccess(), class_basename($page).' harus terbuka untuk '.$email);
+            }
+        }
+
+        foreach (['produksi1@honicel.co.id', 'ppic1@honicel.co.id', 'marketing1@honicel.co.id', 'gudang1@honicel.co.id', 'purchasing1@honicel.co.id'] as $email) {
+            $this->actingAs(User::where('email', $email)->firstOrFail());
+
+            foreach ($pages as $page) {
+                $this->assertFalse($page::canAccess(), class_basename($page).' tidak boleh terbuka untuk '.$email);
+            }
+        }
     }
 
     public function test_widget_gauge_oee_dapat_dirender_dengan_filter_mesin(): void
     {
-        Livewire::test(\App\Filament\Widgets\OeeGaugeWidget::class)
+        Livewire::test(OeeGaugeWidget::class)
             ->assertOk()
             ->assertSee('OEE')
             ->assertSee('Availability')

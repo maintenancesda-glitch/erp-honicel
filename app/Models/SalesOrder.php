@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class SalesOrder extends Model
 {
@@ -42,9 +43,9 @@ class SalesOrder extends Model
         return $this->hasMany(SalesOrderItem::class);
     }
 
-    public function workOrders(): HasMany
+    public function workOrders(): HasManyThrough
     {
-        return $this->hasMany(WorkOrder::class);
+        return $this->hasManyThrough(WorkOrder::class, SalesOrderItem::class);
     }
 
     public function deliveryOrders(): HasMany

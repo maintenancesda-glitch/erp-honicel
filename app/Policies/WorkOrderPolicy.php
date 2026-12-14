@@ -15,7 +15,7 @@ class WorkOrderPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('view_any_work::order');
+        return $user->can('view_any_work_order');
     }
 
     /**
@@ -23,7 +23,7 @@ class WorkOrderPolicy
      */
     public function view(User $user, WorkOrder $workOrder): bool
     {
-        return $user->can('view_work::order');
+        return $user->can('view_work_order');
     }
 
     /**
@@ -31,7 +31,7 @@ class WorkOrderPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('create_work::order');
+        return $user->can('create_work_order');
     }
 
     /**
@@ -39,7 +39,7 @@ class WorkOrderPolicy
      */
     public function update(User $user, WorkOrder $workOrder): bool
     {
-        return $user->can('update_work::order');
+        return $user->can('update_work_order');
     }
 
     /**
@@ -47,7 +47,7 @@ class WorkOrderPolicy
      */
     public function delete(User $user, WorkOrder $workOrder): bool
     {
-        return $user->can('delete_work::order');
+        return $user->can('delete_work_order');
     }
 
     /**
@@ -55,7 +55,7 @@ class WorkOrderPolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $user->can('delete_any_work::order');
+        return $user->can('delete_any_work_order');
     }
 
     /**
@@ -63,7 +63,7 @@ class WorkOrderPolicy
      */
     public function forceDelete(User $user, WorkOrder $workOrder): bool
     {
-        return $user->can('force_delete_work::order');
+        return $user->can('force_delete_work_order');
     }
 
     /**
@@ -71,7 +71,7 @@ class WorkOrderPolicy
      */
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can('force_delete_any_work::order');
+        return $user->can('force_delete_any_work_order');
     }
 
     /**
@@ -79,7 +79,7 @@ class WorkOrderPolicy
      */
     public function restore(User $user, WorkOrder $workOrder): bool
     {
-        return $user->can('restore_work::order');
+        return $user->can('restore_work_order');
     }
 
     /**
@@ -87,7 +87,7 @@ class WorkOrderPolicy
      */
     public function restoreAny(User $user): bool
     {
-        return $user->can('restore_any_work::order');
+        return $user->can('restore_any_work_order');
     }
 
     /**
@@ -95,7 +95,7 @@ class WorkOrderPolicy
      */
     public function replicate(User $user, WorkOrder $workOrder): bool
     {
-        return $user->can('replicate_work::order');
+        return $user->can('replicate_work_order');
     }
 
     /**
@@ -103,6 +103,6 @@ class WorkOrderPolicy
      */
     public function reorder(User $user): bool
     {
-        return $user->can('reorder_work::order');
+        return $user->can('reorder_work_order');
     }
 }

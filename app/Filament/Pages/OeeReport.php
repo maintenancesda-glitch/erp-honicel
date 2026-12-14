@@ -2,90 +2,80 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\FiltersProductionLogs;
+use App\Filament\Concerns\HasReportAccess;
 use App\Models\ProductionLog;
 use App\Services\OeeService;
-use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
 
 class OeeReport extends Page
 {
+    use FiltersProductionLogs;
+    use HasReportAccess;
+
     protected static ?string $navigationIcon = 'heroicon-o-presentation-chart-line';
 
     protected static ?string $navigationGroup = 'Perencanaan & Produksi';
 
     protected static ?string $navigationLabel = 'OEE Produksi';
 
+    protected static ?int $navigationSort = 10;
+
     protected static ?string $title = 'OEE — Overall Equipment Effectiveness';
 
     protected static string $view = 'filament.pages.oee-report';
 
-    /** Periode laporan (format Y-m). */
-    public string $month = '';
+    /** machine|line|shift */
+    public string $groupBy = 'machine';
 
-    /** Filter mesin/lini; 'ALL' untuk semua. */
-    public string $machine = 'ALL';
+    /** @var Collection<int, array>|null */
+    protected ?Collection $evaluationCache = null;
 
     public function mount(): void
     {
-        $this->month = now()->format('Y-m');
+        $this->mountProductionFilters();
     }
 
+    /** Filter berubah -> evaluasi dihitung ulang. */
+    public function updated(string $property): void
+    {
+        $this->evaluationCache = null;
+    }
+
+    /** @return array<string, string> */
+    public function getGroupByOptionsProperty(): array
+    {
+        return [
+            'machine' => 'Per mesin',
+            'line' => 'Per lini produksi',
+            'shift' => 'Per shift',
+        ];
+    }
+
+    /** Evaluasi OEE setiap laporan shift pada periode & filter terpilih. */
     public function getEvaluationsProperty(): Collection
     {
-        $start = $this->periodStart();
+        if ($this->evaluationCache !== null) {
+            return $this->evaluationCache;
+        }
 
-        $evaluations = ProductionLog::query()
-            ->with(['workOrder.productionLine'])
-            ->where('status', 'POSTED')
-            ->whereBetween('log_date', [$start->toDateString(), $start->endOfMonth()->toDateString()])
+        $service = app(OeeService::class);
+
+        return $this->evaluationCache = $this->filteredLogsQuery()
             ->orderBy('log_date')
             ->orderBy('shift')
             ->get()
-            ->map(fn (ProductionLog $log) => app(OeeService::class)->evaluate($log));
-
-        if ($this->machine !== 'ALL') {
-            $evaluations = $evaluations
-                ->filter(fn (array $row) => $row['machine_name'] === $this->machine)
-                ->values();
-        }
-
-        return $evaluations;
+            ->map(fn (ProductionLog $log) => $service->evaluate($log));
     }
 
     public function getSummaryProperty(): array
     {
-        return app(OeeService::class)->summarize($this->evaluations);
+        return app(OeeService::class)->summarizeBy($this->evaluations, $this->groupBy);
     }
 
     public function getMetricsProperty(): array
     {
         return app(OeeService::class)->aggregate($this->evaluations);
-    }
-
-    /** Pilihan mesin dari laporan posted pada periode terpilih. */
-    public function getMachineOptionsProperty(): array
-    {
-        $start = $this->periodStart();
-
-        return ProductionLog::query()
-            ->where('status', 'POSTED')
-            ->whereBetween('log_date', [$start->toDateString(), $start->endOfMonth()->toDateString()])
-            ->whereNotNull('machine_name')
-            ->distinct()
-            ->orderBy('machine_name')
-            ->pluck('machine_name', 'machine_name')
-            ->all();
-    }
-
-    protected function periodStart(): CarbonImmutable
-    {
-        try {
-            return CarbonImmutable::createFromFormat('Y-m', $this->month)->startOfMonth();
-        } catch (\Throwable) {
-            $this->month = now()->format('Y-m');
-
-            return CarbonImmutable::now()->startOfMonth();
-        }
     }
 }

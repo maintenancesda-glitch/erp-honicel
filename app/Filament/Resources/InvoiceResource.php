@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasGuardedDelete;
 use App\Filament\Resources\InvoiceResource\Pages;
 use App\Models\Invoice;
 use App\Services\DocumentNumberService;
@@ -15,6 +16,8 @@ use Filament\Tables\Table;
 
 class InvoiceResource extends Resource
 {
+    use HasGuardedDelete;
+
     protected static ?string $model = Invoice::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-receipt-percent';
@@ -73,7 +76,13 @@ class InvoiceResource extends Resource
                 ]),
             ])
             ->actions([
+                Tables\Actions\ViewAction::make()->modalWidth('5xl'),
                 Tables\Actions\EditAction::make()->modalWidth('5xl'),
+                static::guardedDeleteAction(function (Invoice $record): void {
+                    if ($record->status !== 'UNPAID') {
+                        throw new \RuntimeException("Invoice berstatus {$record->status}; hanya invoice yang belum dibayar yang boleh dihapus.");
+                    }
+                }),
                 Tables\Actions\Action::make('pdf')->label('Cetak')->icon('heroicon-o-printer')
                     ->url(fn (Invoice $record) => route('invoices.pdf', $record))->openUrlInNewTab(),
             ])

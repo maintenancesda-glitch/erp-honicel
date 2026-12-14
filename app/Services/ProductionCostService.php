@@ -22,7 +22,7 @@ class ProductionCostService
         $type = $calc['input']['product_type'] ?? 'BOARD';
         $isHoneycomb = $type === 'CORE';
         $isSiku = $type === 'EDGE_PROTECTOR';
-        $isAssembling = in_array($type, ['PALLET', 'DIE_CUT'], true);
+        $isAssembling = in_array($type, ['PALLET', 'DIE_CUT', 'PAPAN_KECIL'], true);
 
         $coreGross = (float) $calc['core_paper_gross_kg'];
         $linerGross = (float) $calc['skin_paper_gross_kg'];
@@ -77,8 +77,15 @@ class ProductionCostService
                 * $qty
             : (float) $calc['target_area_m2'];
 
+        // Gunakan unit yang dipilih dari input kalkulator, atau fallback ke default berdasarkan tipe
+        $selectedUnit = (float) $calc['input']['quantity'] > 0 && isset($calc['input']['unit']) && $calc['input']['unit']
+            ? strtoupper($calc['input']['unit'])
+            : null;
+
         $unitLabel = match (true) {
-            $isHoneycomb => 'm²',
+            $isHoneycomb && in_array($selectedUnit, ['M2', 'METER', 'LAYER'], true) => 'm²',
+            $isHoneycomb && $selectedUnit === 'PCS' => 'PCS',
+            $isHoneycomb && $selectedUnit === 'SET' => 'SET',
             $type === 'PALLET' => 'Set',
             default => 'Pcs',
         };
@@ -100,6 +107,17 @@ class ProductionCostService
         $totalOrderExTax = $sellingPricePerUnit * $qty;
         $totalOrderIncTax = $sellingPriceIncTax * $qty;
         $totalProfit = $totalOrderExTax - $totalHpp - $shipping;
+        // Calculate pcs per pallet for honeycomb board (1 meter height)
+        $thicknessMm = max(0.1, (float) ($calc['thickness_mm'] ?? 20));
+        $palletHeightMm = 1000; // 1 meter
+        $pcsPerPallet = $palletHeightMm / $thicknessMm;
+        $pcsPerPalletInt = max(1, (int) floor($pcsPerPallet)); // whole pieces per pallet
+
+        // HPP and selling price per pallet = per-unit values × pcs per pallet
+        $hppPerPallet = $hppPerUnit * $pcsPerPalletInt;
+        $sellingPricePerUnit = ($hppPerUnit / max(0.05, 1 - $marginPct)) + ($shipping / $qty);
+        $sellingPricePerPallet = $sellingPricePerUnit * $pcsPerPalletInt;
+
         $pallets = max(1, (int) ($calc['packing']['total_pallets'] ?? 1));
 
         return [
@@ -123,11 +141,13 @@ class ProductionCostService
             'hpp_per_unit' => round($hppPerUnit, 2),
             'hpp_per_m2' => round($hppPerM2, 2),
             'hpp_per_kg' => round($hppPerKg, 2),
+            'hpp_per_pallet' => round($hppPerPallet, 2),
             'selling_price_per_unit' => round($sellingPricePerUnit, 2),
             'selling_price_inc_tax' => round($sellingPriceIncTax, 2),
             'selling_price_per_m2' => round($sellingPerM2, 2),
             'selling_price_per_kg' => round($sellingPerKg, 2),
-            'selling_price_per_pallet' => round($totalOrderExTax / $pallets, 2),
+            'selling_price_per_pallet' => round($sellingPricePerPallet, 2),
+            'selling_price_per_pallet_direct' => round($sellingPricePerUnit * $pcsPerPalletInt, 2),
             'total_order_ex_tax' => round($totalOrderExTax, 2),
             'total_order_inc_tax' => round($totalOrderIncTax, 2),
             'total_profit' => round($totalProfit, 2),
@@ -142,6 +162,7 @@ class ProductionCostService
             'pallets_total' => $pallets,
             'packing_status' => $calc['packing']['status'] ?? '',
             'stations' => $calc['stations'],
+            'pcs_per_pallet' => $pcsPerPalletInt,
         ];
     }
 
@@ -153,6 +174,7 @@ class ProductionCostService
             'PALLET' => 'PALLET',
             'EDGE_PROTECTOR' => 'EDGE_PROTECTOR',
             'DIE_CUT' => 'DIE_CUT',
+            'PAPAN_KECIL' => 'PAPAN_KECIL',
             default => 'BOARD',
         };
 

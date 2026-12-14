@@ -68,6 +68,17 @@ class FinishedGoodsStockService
     }
 
     /**
+     * Baris stok yang dihasilkan satu laporan produksi (satu batch).
+     * Dipakai halaman detail batch agar SKU-nya sama persis dengan halaman stok.
+     *
+     * @return Collection<int, array>
+     */
+    public function rowsFor(ProductionLog $log): Collection
+    {
+        return collect($this->expand($log, app(OeeService::class)));
+    }
+
+    /**
      * Satu laporan bisa menghasilkan beberapa baris (mis. Slitting per lebar potong).
      *
      * @return array<int, array>

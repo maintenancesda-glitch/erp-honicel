@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasGuardedDelete;
 use App\Filament\Resources\CustomerPurchaseOrderResource\Pages;
 use App\Models\CustomerPurchaseOrder;
 use App\Models\Product;
@@ -22,6 +23,8 @@ use Illuminate\Validation\Rules\Unique;
 
 class CustomerPurchaseOrderResource extends Resource
 {
+    use HasGuardedDelete;
+
     protected static ?string $model = CustomerPurchaseOrder::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-document-check';
@@ -237,6 +240,18 @@ class CustomerPurchaseOrderResource extends Resource
                     ->modalContent(fn (CustomerPurchaseOrder $record) => view('filament.customer-purchase-order-detail', ['po' => $record]))
                     ->modalWidth('5xl')->modalSubmitAction(false)->modalCancelActionLabel('Tutup'),
                 Tables\Actions\EditAction::make()->modalWidth('7xl'),
+                static::guardedDeleteAction(
+                    function (CustomerPurchaseOrder $record): void {
+                        if ($record->salesOrders()->exists()) {
+                            throw new \RuntimeException('PO customer sudah dibuatkan sales order. Hapus sales order-nya terlebih dahulu.');
+                        }
+
+                        if ($record->deliveryOrders()->exists()) {
+                            throw new \RuntimeException('PO customer sudah punya surat jalan dan tidak dapat dihapus.');
+                        }
+                    },
+                    fn (CustomerPurchaseOrder $record) => auth()->user()?->can('delete_customer_purchase_order') ?? false,
+                ),
                 Tables\Actions\Action::make('pdf')->label('PDF')->icon('heroicon-o-printer')->color('danger')
                     ->url(fn (CustomerPurchaseOrder $record) => route('customer-purchase-orders.pdf', $record))->openUrlInNewTab(),
                 Tables\Actions\Action::make('sales_order')->label('Buat Sales Order')->icon('heroicon-o-arrow-right-circle')

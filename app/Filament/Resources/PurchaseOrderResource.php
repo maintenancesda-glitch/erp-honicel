@@ -95,6 +95,7 @@ class PurchaseOrderResource extends Resource
                 ]),
             ])
             ->actions([
+                Tables\Actions\ViewAction::make()->modalWidth('7xl'),
                 Tables\Actions\EditAction::make()->modalWidth('7xl'),
                 static::guardedDeleteAction(function (PurchaseOrder $record): void {
                     if ($record->goodsReceipts()->exists()) {

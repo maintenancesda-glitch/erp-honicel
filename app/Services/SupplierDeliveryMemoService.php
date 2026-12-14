@@ -19,11 +19,14 @@ class SupplierDeliveryMemoService
 
     public const RECEIVABLE_STATUSES = ['SENT'];
 
+    /** Status PO yang sudah di-ACC manajer dan boleh dimintakan memo pengiriman. */
+    public const MEMO_ELIGIBLE_STATUSES = ['ORDERED', 'PARTIALLY_RECEIVED'];
+
     /** @return array<int, string> */
     public function eligiblePurchaseOrders(): array
     {
         return PurchaseOrder::query()
-            ->whereIn('status', ['ORDERED', 'PARTIALLY_RECEIVED'])
+            ->whereIn('status', self::MEMO_ELIGIBLE_STATUSES)
             ->whereHas('items.material', fn ($query) => $query->where('category', 'PAPER_ROLL'))
             ->with('supplier')
             ->orderByDesc('order_date')
@@ -76,6 +79,7 @@ class SupplierDeliveryMemoService
                     'available_qty' => $available,
                 ];
             })
+            ->filter(fn (array $row) => $row['quantity'] > 0)
             ->values()
             ->all();
     }
@@ -267,9 +271,9 @@ class SupplierDeliveryMemoService
 
     public function assertPurchaseOrderEligible(PurchaseOrder $purchaseOrder): void
     {
-        if (! in_array($purchaseOrder->status, ['ORDERED', 'PARTIALLY_RECEIVED'], true)) {
+        if (! in_array($purchaseOrder->status, self::MEMO_ELIGIBLE_STATUSES, true)) {
             throw new RuntimeException(
-                "PO {$purchaseOrder->number} berstatus {$purchaseOrder->status}. Memo hanya untuk PO yang sudah dipesan atau diterima sebagian."
+                "PO {$purchaseOrder->number} berstatus {$purchaseOrder->status}. Memo hanya untuk PO berstatus Dipesan atau Diterima Sebagian; ubah status PO menjadi Dipesan terlebih dahulu."
             );
         }
 

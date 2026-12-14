@@ -14,6 +14,11 @@ class RollsRelationManager extends RelationManager
 
     protected static ?string $title = 'Tracking Roll Kertas';
 
+    public function isReadOnly(): bool
+    {
+        return ! (auth()->user()?->can('update_material') ?? false);
+    }
+
     public function form(Form $form): Form
     {
         return $form->schema([
@@ -47,7 +52,8 @@ class RollsRelationManager extends RelationManager
             ->headerActions([Tables\Actions\CreateAction::make()->label('Tambah Roll')])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->visible(fn () => auth()->user()?->can('delete_material') ?? false),
             ]);
     }
 }

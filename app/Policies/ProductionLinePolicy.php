@@ -15,7 +15,7 @@ class ProductionLinePolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('view_any_production::line');
+        return $user->can('view_any_production_line');
     }
 
     /**
@@ -23,7 +23,7 @@ class ProductionLinePolicy
      */
     public function view(User $user, ProductionLine $productionLine): bool
     {
-        return $user->can('view_production::line');
+        return $user->can('view_production_line');
     }
 
     /**
@@ -31,7 +31,7 @@ class ProductionLinePolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('create_production::line');
+        return $user->can('create_production_line');
     }
 
     /**
@@ -39,7 +39,7 @@ class ProductionLinePolicy
      */
     public function update(User $user, ProductionLine $productionLine): bool
     {
-        return $user->can('update_production::line');
+        return $user->can('update_production_line');
     }
 
     /**
@@ -47,7 +47,7 @@ class ProductionLinePolicy
      */
     public function delete(User $user, ProductionLine $productionLine): bool
     {
-        return $user->can('delete_production::line');
+        return $user->can('delete_production_line');
     }
 
     /**
@@ -55,7 +55,7 @@ class ProductionLinePolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $user->can('delete_any_production::line');
+        return $user->can('delete_any_production_line');
     }
 
     /**
@@ -63,7 +63,7 @@ class ProductionLinePolicy
      */
     public function forceDelete(User $user, ProductionLine $productionLine): bool
     {
-        return $user->can('force_delete_production::line');
+        return $user->can('force_delete_production_line');
     }
 
     /**
@@ -71,7 +71,7 @@ class ProductionLinePolicy
      */
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can('force_delete_any_production::line');
+        return $user->can('force_delete_any_production_line');
     }
 
     /**
@@ -79,7 +79,7 @@ class ProductionLinePolicy
      */
     public function restore(User $user, ProductionLine $productionLine): bool
     {
-        return $user->can('restore_production::line');
+        return $user->can('restore_production_line');
     }
 
     /**
@@ -87,7 +87,7 @@ class ProductionLinePolicy
      */
     public function restoreAny(User $user): bool
     {
-        return $user->can('restore_any_production::line');
+        return $user->can('restore_any_production_line');
     }
 
     /**
@@ -95,7 +95,7 @@ class ProductionLinePolicy
      */
     public function replicate(User $user, ProductionLine $productionLine): bool
     {
-        return $user->can('replicate_production::line');
+        return $user->can('replicate_production_line');
     }
 
     /**
@@ -103,6 +103,6 @@ class ProductionLinePolicy
      */
     public function reorder(User $user): bool
     {
-        return $user->can('reorder_production::line');
+        return $user->can('reorder_production_line');
     }
 }

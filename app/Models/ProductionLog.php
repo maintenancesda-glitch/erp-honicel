@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\BatchNumberService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
@@ -27,7 +28,7 @@ class ProductionLog extends Model
     ];
 
     protected $fillable = [
-        'work_order_id', 'log_date', 'shift', 'leader_name', 'machine_name', 'machine_data',
+        'batch_number', 'work_order_id', 'log_date', 'shift', 'leader_name', 'machine_name', 'machine_data',
         'good_qty', 'reject_qty', 'good_weight_kg', 'setup_weight_kg', 'trim_weight_kg',
         'reject_weight_kg', 'core_paper_used_kg', 'skin_paper_used_kg', 'glue_used_kg',
         'downtime_minutes', 'downtime_category', 'run_minutes', 'issue_notes', 'diff_reason', 'status', 'created_by', 'posted_at',
@@ -67,6 +68,19 @@ class ProductionLog extends Model
                 if ($log->getAttribute($column) === null) {
                     $log->setAttribute($column, 0);
                 }
+            }
+        });
+
+        // Nomor batch dibentuk dari tanggal + mesin, jadi laporan DRAFT yang
+        // tanggal/mesinnya dikoreksi diberi nomor baru. Laporan POSTED tidak
+        // pernah dinomori ulang supaya label yang sudah dicetak tetap valid.
+        static::saving(function (self $log) {
+            if ($log->exists && $log->status === 'DRAFT' && $log->isDirty(['log_date', 'machine_name'])) {
+                $log->batch_number = null;
+            }
+
+            if (blank($log->batch_number) && filled($log->log_date) && filled($log->machine_name)) {
+                $log->batch_number = app(BatchNumberService::class)->generate($log);
             }
         });
     }

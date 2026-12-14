@@ -38,7 +38,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogo(asset('images/logo-honicel-transparent.png'))
             ->brandLogoHeight('2.5rem')
             ->colors([
-                'primary' => Color::hex('#146be6'),
+                'primary' => Color::hex('#0b86c2'),
             ])
             ->plugin(FilamentShieldPlugin::make())
             ->navigationGroups([
@@ -51,9 +51,6 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
-            ->pages([
-                Pages\Dashboard::class,
-            ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
                 Widgets\AccountWidget::class,
@@ -63,6 +60,9 @@ class AdminPanelProvider extends PanelProvider
                 PocustomerStatusSummary::class,
                 StockAlertWidget::class,
                 FgStockLevelWidget::class,
+            ])
+            ->pages([
+                Pages\Dashboard::class,
             ])
             ->middleware([
                 EncryptCookies::class,

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasGuardedDelete;
 use App\Filament\Resources\DeliveryOrderResource\Pages;
 use App\Models\CustomerPurchaseOrder;
 use App\Models\DeliveryOrder;
@@ -21,6 +22,8 @@ use Filament\Tables\Table;
 
 class DeliveryOrderResource extends Resource
 {
+    use HasGuardedDelete;
+
     protected static ?string $model = DeliveryOrder::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-truck';
@@ -59,13 +62,16 @@ class DeliveryOrderResource extends Resource
                         ->when($get('customer_purchase_order_id'), fn ($query, $id) => $query->where('customer_purchase_order_id', $id))
                         ->pluck('number', 'id'))
                     ->searchable()->live()
-                    ->afterStateUpdated(fn (Set $set) => $set('items', [])),
+                    ->afterStateUpdated(function (?int $state, Set $set) {
+                        $set('items', []);
+                        $set('customer_id', $state ? SalesOrder::find($state)?->customer_id : null);
+                    }),
                 Forms\Components\Select::make('customer_id')->label('Customer')
                     ->relationship('customer', 'name')->searchable()->preload()->required(),
                 Forms\Components\DatePicker::make('delivery_date')->label('Tanggal Kirim')->default(now())->required(),
                 Forms\Components\TextInput::make('vehicle_number')->label('No. Kendaraan'),
                 Forms\Components\TextInput::make('driver_name')->label('Nama Driver'),
-                Forms\Components\TextInput::make('total_weight_kg')->label('Total Berat Muatan (kg)')->numeric()->disabled()->dehydrated(),
+                Forms\Components\TextInput::make('total_weight_kg')->label('Total Berat Muatan (kg)')->numeric()->dehydrated(),
                 Forms\Components\Textarea::make('notes')->label('Catatan')->columnSpanFull(),
             ]),
             Forms\Components\Repeater::make('items')->relationship()->label('Item Dikirim')
@@ -146,8 +152,18 @@ class DeliveryOrderResource extends Resource
                 ]),
             ])
             ->actions([
+                Tables\Actions\ViewAction::make()->modalWidth('7xl'),
                 Tables\Actions\EditAction::make()->modalWidth('7xl')
                     ->visible(fn (DeliveryOrder $record) => $record->status === 'DRAFT'),
+                static::guardedDeleteAction(function (DeliveryOrder $record): void {
+                    if ($record->status !== 'DRAFT') {
+                        throw new \RuntimeException('Surat jalan sudah dikirim dan stok produk sudah dipotong, tidak dapat dihapus.');
+                    }
+
+                    if ($record->invoices()->exists()) {
+                        throw new \RuntimeException('Surat jalan sudah punya invoice. Hapus invoice-nya terlebih dahulu.');
+                    }
+                }),
                 Tables\Actions\Action::make('post')->label('Kirim & Potong Stok')->icon('heroicon-o-truck')
                     ->color('success')->requiresConfirmation()
                     ->visible(fn (DeliveryOrder $record) => $record->status === 'DRAFT')

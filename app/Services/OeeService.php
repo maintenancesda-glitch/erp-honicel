@@ -97,6 +97,8 @@ class OeeService
             'log_date' => $log->log_date,
             'shift' => $log->shift,
             'machine_name' => (string) $log->machine_name,
+            'line_id' => $line?->getKey(),
+            'line_name' => $line?->name,
             'process_type' => $process,
             'unit' => self::UNIT_LABELS[$process] ?? 'Pcs',
             'planned_minutes' => $planned,
@@ -118,16 +120,35 @@ class OeeService
     }
 
     /**
-     * Ringkasan OEE per mesin/lini dari sekumpulan evaluasi.
+     * Ringkasan OEE per mesin dari sekumpulan evaluasi.
      *
      * @param  Collection<int, array>  $evaluations
      * @return array<int, array>
      */
     public function summarize(Collection $evaluations): array
     {
+        return $this->summarizeBy($evaluations, 'machine');
+    }
+
+    /**
+     * Ringkasan OEE yang dikelompokkan per mesin, lini, atau shift.
+     *
+     * @param  Collection<int, array>  $evaluations
+     * @return array<int, array>
+     */
+    public function summarizeBy(Collection $evaluations, string $groupBy = 'machine'): array
+    {
+        $label = match ($groupBy) {
+            'line' => fn (array $row) => filled($row['line_name'] ?? null) ? $row['line_name'] : 'Lini tidak dikenal',
+            'shift' => fn (array $row) => filled($row['shift'] ?? null)
+                ? str_replace('_', ' ', (string) $row['shift'])
+                : 'Shift tidak diisi',
+            default => fn (array $row) => ($row['machine_name'] ?? '') !== '' ? $row['machine_name'] : 'Mesin tidak dikenal',
+        };
+
         return $evaluations
-            ->groupBy(fn (array $row) => $row['machine_name'] !== '' ? $row['machine_name'] : 'Mesin tidak dikenal')
-            ->map(function (Collection $rows) {
+            ->groupBy($label)
+            ->map(function (Collection $rows, $groupLabel) use ($groupBy) {
                 $planned = (float) $rows->sum('planned_minutes');
                 $run = (float) $rows->sum('run_minutes');
                 $good = (float) $rows->sum('good_qty');
@@ -147,10 +168,16 @@ class OeeService
                     ->values()
                     ->all();
 
+                $units = $rows->pluck('unit')->unique()->values()->all();
+
                 return [
-                    'machine_name' => $rows->first()['machine_name'],
+                    'group_by' => $groupBy,
+                    'group_label' => $groupLabel,
+                    // Dipertahankan agar partial gauge OEE di dashboard tetap jalan.
+                    'machine_name' => $groupLabel,
                     'process_type' => $rows->first()['process_type'],
-                    'unit' => $rows->first()['unit'],
+                    'unit' => $units[0] ?? 'Pcs',
+                    'units' => $units,
                     'logs' => $rows->count(),
                     'planned_minutes' => $planned,
                     'run_minutes' => $run,

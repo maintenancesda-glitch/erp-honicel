@@ -49,16 +49,43 @@ class HoneycombCalculatorServiceTest extends TestCase
         $this->assertEqualsWithDelta(906.4, $result['geometry']['width_out_mm'], 1.0);
         $this->assertEqualsWithDelta(31.05, $result['geometry']['area_per_layer_m2'], 0.2);
         $this->assertGreaterThan(0, $result['geometry']['shrink_pct']);
-        $this->assertSame(8, $result['layers_rounded']);
+        $this->assertSame(12, $result['layers_rounded']);
         $this->assertSame(240.0, $result['target_area_m2']);
+        // Luas bahan ikut lebar jadi ECK: 1.200 mm dengan W_out 907 mm = 2 jalur.
+        $this->assertEqualsWithDelta(362.81, $result['material_area_m2'], 0.05);
+    }
+
+    public function test_lebar_papan_dicek_terhadap_lebar_jadi_eck(): void
+    {
+        // Roll 1.300 mm hanya menghasilkan lebar jadi ECK ± 907 mm, sehingga
+        // papan 1.200 mm tidak bisa satu lembar (harus 2 jalur / roll lebih lebar).
+        $result = $this->calculator->calculate($this->boardSpec());
+        $layout = $result['board_layout'];
+
+        $this->assertFalse($layout['fits']);
+        $this->assertSame(2, $layout['lanes']);
+        $this->assertEqualsWithDelta(907.03, $layout['eck_width_mm'], 0.1);
+        $this->assertSame(1720, $layout['required_roll_mm']);
+        $this->assertNotNull($layout['message']);
+
+        // Roll 2.000 mm menghasilkan W_out ± 1.395 mm -> papan 1.200 mm pas 1 jalur.
+        $fit = $this->calculator->calculate($this->boardSpec(['roll_width_mm' => 2000]));
+        $this->assertTrue($fit['board_layout']['fits']);
+        $this->assertSame(1, $fit['board_layout']['lanes']);
+        $this->assertNull($fit['board_layout']['message']);
+        $this->assertEqualsWithDelta(
+            $fit['board_layout']['laminating_width_mm'] / 1000 * 2 * 100,
+            $fit['material_area_m2'],
+            1.0
+        );
     }
 
     public function test_berat_core_skin_dan_lem_papan(): void
     {
         $result = $this->calculator->calculate($this->boardSpec());
 
-        // Skin = 240 m2 * (200 + 200 gsm) / 1000 = 96 kg
-        $this->assertEqualsWithDelta(96.0, $result['skin_paper_net_kg'], 0.001);
+        // Skin = luas bahan (362,81 m2, sudah termasuk trim lebar ECK) * 400 gsm / 1000
+        $this->assertEqualsWithDelta(145.12, $result['skin_paper_net_kg'], 0.05);
 
         // Total net = core + skin + lem
         $expectedTotal = $result['core_paper_net_kg'] + $result['skin_paper_net_kg'] + $result['glue_net_kg'];
@@ -97,6 +124,40 @@ class HoneycombCalculatorServiceTest extends TestCase
         $this->assertSame(50, $result['packing']['max_per_pallet']);
         $this->assertSame(3, $result['packing']['total_pallets']);
         $this->assertStringContainsString('palet', $result['packing']['status']);
+    }
+
+    public function test_palet_core_eck_memakai_jumlah_layer_bukan_m2(): void
+    {
+        // 1.000 m2 core tebal 18,5 mm = 33 layer; 800 / 18,5 = 43 layer per palet.
+        $result = $this->calculator->calculate($this->boardSpec([
+            'product_type' => 'CORE',
+            'unit' => 'M2',
+            'quantity' => 1000,
+            'thickness_mm' => 18.5,
+            'top_paper' => [],
+            'bottom_paper' => [],
+        ]));
+
+        $this->assertSame(33, $result['layers_rounded']);
+        $this->assertSame(43, $result['packing']['max_layers']);
+        $this->assertSame(33, $result['packing']['remaining_units']);
+        $this->assertSame(1, $result['packing']['total_pallets']);
+        $this->assertSame(1, $result['pallets_total']);
+        $this->assertStringContainsString('1 palet', $result['packing']['status']);
+
+        // 3 palet penuh pada satuan PALLET tetap 3 palet.
+        $pallet = $this->calculator->calculate($this->boardSpec([
+            'product_type' => 'CORE',
+            'unit' => 'PALLET',
+            'quantity' => 3,
+            'thickness_mm' => 18.5,
+            'top_paper' => [],
+            'bottom_paper' => [],
+        ]));
+
+        $this->assertSame(129, $pallet['layers_rounded']);
+        $this->assertSame(3, $pallet['packing']['total_pallets']);
+        $this->assertStringContainsString('3 palet pas', $pallet['packing']['status']);
     }
 
     public function test_siku_menggunakan_tabel_lebar_acuan(): void

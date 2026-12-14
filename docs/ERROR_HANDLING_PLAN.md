@@ -24,7 +24,6 @@ Saat ini error handling tersebar tidak konsisten:
 | Modul | Aksi Kritis | File Resource | Service |
 |---|---|---|---|
 | PO Customer | Buat SO, Sync Status | `CustomerPurchaseOrderResource` | `SalesOrderService`, `CustomerPurchaseOrderStatusService` |
-| Sales Order | Buat SPK | `SalesOrderResource` | `WorkOrderService` |
 | Work Order | Approve, PDF | `WorkOrderResource` | `WorkOrderService` |
 | Laporan Produksi | Posting (potong stok + FG) | `ProductionLogResource` | `WorkOrderService` |
 | Quotation | Convert ke SO, Recalculate | `QuotationResource` | `QuotationService`, `SalesOrderService` |

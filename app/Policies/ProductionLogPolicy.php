@@ -15,7 +15,7 @@ class ProductionLogPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('view_any_production::log');
+        return $user->can('view_any_production_log');
     }
 
     /**
@@ -23,7 +23,7 @@ class ProductionLogPolicy
      */
     public function view(User $user, ProductionLog $productionLog): bool
     {
-        return $user->can('view_production::log');
+        return $user->can('view_production_log');
     }
 
     /**
@@ -31,7 +31,7 @@ class ProductionLogPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('create_production::log');
+        return $user->can('create_production_log');
     }
 
     /**
@@ -39,7 +39,7 @@ class ProductionLogPolicy
      */
     public function update(User $user, ProductionLog $productionLog): bool
     {
-        return $user->can('update_production::log');
+        return $user->can('update_production_log');
     }
 
     /**
@@ -47,7 +47,7 @@ class ProductionLogPolicy
      */
     public function delete(User $user, ProductionLog $productionLog): bool
     {
-        return $user->can('delete_production::log');
+        return $user->can('delete_production_log');
     }
 
     /**
@@ -55,7 +55,7 @@ class ProductionLogPolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $user->can('delete_any_production::log');
+        return $user->can('delete_any_production_log');
     }
 
     /**
@@ -63,7 +63,7 @@ class ProductionLogPolicy
      */
     public function forceDelete(User $user, ProductionLog $productionLog): bool
     {
-        return $user->can('force_delete_production::log');
+        return $user->can('force_delete_production_log');
     }
 
     /**
@@ -71,7 +71,7 @@ class ProductionLogPolicy
      */
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can('force_delete_any_production::log');
+        return $user->can('force_delete_any_production_log');
     }
 
     /**
@@ -79,7 +79,7 @@ class ProductionLogPolicy
      */
     public function restore(User $user, ProductionLog $productionLog): bool
     {
-        return $user->can('restore_production::log');
+        return $user->can('restore_production_log');
     }
 
     /**
@@ -87,7 +87,7 @@ class ProductionLogPolicy
      */
     public function restoreAny(User $user): bool
     {
-        return $user->can('restore_any_production::log');
+        return $user->can('restore_any_production_log');
     }
 
     /**
@@ -95,7 +95,7 @@ class ProductionLogPolicy
      */
     public function replicate(User $user, ProductionLog $productionLog): bool
     {
-        return $user->can('replicate_production::log');
+        return $user->can('replicate_production_log');
     }
 
     /**
@@ -103,6 +103,6 @@ class ProductionLogPolicy
      */
     public function reorder(User $user): bool
     {
-        return $user->can('reorder_production::log');
+        return $user->can('reorder_production_log');
     }
 }

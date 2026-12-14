@@ -49,8 +49,10 @@ class UnitResource extends Resource
                 Tables\Columns\TextColumn::make('materials_count')->label('Jumlah Material')->counts('materials'),
             ])
             ->actions([
+                Tables\Actions\ViewAction::make()->modalWidth('3xl'),
                 Tables\Actions\EditAction::make()->modalWidth('3xl'),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->visible(fn (Unit $record) => auth()->user()?->can('delete', $record) ?? false),
             ])
             ->bulkActions([
                 Tables\Actions\DeleteBulkAction::make(),

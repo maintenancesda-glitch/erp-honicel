@@ -12,6 +12,18 @@
 return [
     'waste_percentage' => 10,
 
+    // Aplikasi lem inti (Mesin ECK). Konsumsi lem dihitung per m² core dari
+    // geometri cell (pitch/glue line), bukan persentase tetap dari berat kertas.
+    // Cell kecil -> pitch kecil -> garis lem per m² bertambah -> lem makin banyak.
+    'glue_application' => [
+        // Gramatur lem basah pada area pengeleman (g/m²).
+        'core_spread_gsm' => 150,
+        // Lebar garis lem relatif terhadap pitch/cell (EMPHA: 0,19 - 0,32).
+        'glue_line_width_ratio' => 0.20,
+        // Faktor geometri heksagonal: garis lem per cell per satuan luas.
+        'glue_line_factor' => 2.31,
+    ],
+
     // Matriks cell (Kalkulator Mesin ECK) — fallback bila tabel belum terisi.
     'cells' => [
         'AAA' => ['code' => 'AAA', 'cell_size_mm' => 6,  'b' => 2.66,  'f' => 4.13,  'alpha' => 53.5, 'pipe' => 'PIPA-1 (Small Cell)'],

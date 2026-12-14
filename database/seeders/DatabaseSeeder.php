@@ -13,8 +13,6 @@ use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 class DatabaseSeeder extends Seeder
 {
@@ -34,6 +32,7 @@ class DatabaseSeeder extends Seeder
         $this->seedCells();
         $this->seedProductionLines();
         $this->seedPartners($units);
+        $this->call(CustomerSeeder::class);
         $this->seedUsers();
     }
 
@@ -141,14 +140,17 @@ class DatabaseSeeder extends Seeder
     private function seedProductionLines(): void
     {
         $lines = [
-            ['LN-ECK-1', 'Mesin ECK Lini 1', 'ECK', 300, 400, 500, 80, 16, 3, 285000, 425000],
-            ['LN-ECK-2', 'Mesin ECK Lini 2', 'ECK', 300, 400, 500, 80, 16, 3, 285000, 425000],
-            ['LN-LAM-1', 'Mesin Laminating Lini 1', 'LAMINATING', 7, 11, 15, 80, 16, 4, 270000, 380000],
-            ['LN-LAM-2', 'Mesin Laminating Lini 2', 'LAMINATING', 7, 11, 15, 80, 16, 4, 270000, 380000],
-            ['LN-POT-1', 'Potong Papan Kecil', 'CUTTING', 6, 15, 25, 80, 8, 2, 128000, 170000],
+            ['LN-ECK-1', 'Mesin ECK 1', 'ECK', 300, 400, 500, 80, 16, 3, 285000, 425000],
+            ['LN-ECK-2', 'Mesin ECK 2', 'ECK', 300, 400, 500, 80, 16, 3, 285000, 425000],
+            ['LN-LAM-1', 'Mesin Laminating 1', 'LAMINATING', 7, 11, 15, 80, 16, 4, 270000, 380000],
+            ['LN-LAM-2', 'Mesin Laminating 2', 'LAMINATING', 7, 11, 15, 80, 16, 4, 270000, 380000],
+            ['LN-POT-1', 'Mesin Potong Papan Kecil 1', 'CUTTING', 6, 15, 25, 80, 8, 2, 128000, 170000],
+            ['LN-POT-2', 'Mesin Potong Papan Kecil 2', 'CUTTING', 6, 15, 25, 80, 8, 2, 128000, 170000],
+            ['LN-POT-3', 'Mesin Potong Papan Kecil 3', 'CUTTING', 6, 15, 25, 80, 8, 2, 128000, 170000],
             ['LN-CNC-1', 'CNC Router', 'CNC', 4, 6, 10, 80, 8, 2, 95000, 140000],
             ['LN-ASM-1', 'Stasiun Assembling', 'ASSEMBLING', 0, 0, 0, 80, 8, 3, 70000, 64000],
-            ['LN-SIKU-1', 'Mesin Siku / Angleboard', 'ANGLEBOARD', 5, 11, 17, 80, 8, 3, 200000, 276000],
+            ['LN-SIKU-1', 'Mesin Siku 1', 'ANGLEBOARD', 5, 11, 17, 80, 8, 3, 200000, 276000],
+            ['LN-SIKU-2', 'Mesin Siku 2', 'ANGLEBOARD', 5, 11, 17, 80, 8, 3, 200000, 276000],
             ['LN-SLIT-1', 'Mesin Slitter', 'SLITTING', 15, 25, 35, 85, 8, 2, 90000, 120000],
             ['LN-PRS-1', 'Mesin Press Pallet', 'PRESS', 250, 350, 450, 85, 8, 2, 110000, 150000],
         ];
@@ -170,7 +172,12 @@ class DatabaseSeeder extends Seeder
                 ]
             );
 
-            Machine::firstOrCreate(
+            // Nama mesin mengikuti penamaan terbaru walau data lama sudah ada.
+            if ($line->name !== $name) {
+                $line->update(['name' => $name]);
+            }
+
+            $machine = Machine::firstOrCreate(
                 ['code' => 'MC-'.$code],
                 [
                     'production_line_id' => $line->id,
@@ -180,6 +187,10 @@ class DatabaseSeeder extends Seeder
                     'standard_sdm' => $sdm,
                 ]
             );
+
+            if ($machine->name !== $name) {
+                $machine->update(['name' => $name]);
+            }
         }
     }
 
@@ -253,85 +264,7 @@ class DatabaseSeeder extends Seeder
 
     private function seedUsers(): void
     {
-        $permissions = [
-            'view_any_quotation', 'view_quotation', 'create_quotation', 'update_quotation', 'delete_quotation',
-            'view_any_sales_order', 'create_sales_order', 'update_sales_order', 'delete_sales_order',
-            'view_any_customer_purchase_order', 'view_customer_purchase_order', 'create_customer_purchase_order', 'update_customer_purchase_order', 'delete_customer_purchase_order',
-            'view_any_work_order', 'create_work_order', 'update_work_order', 'delete_work_order',
-            'view_any_production_log', 'create_production_log', 'update_production_log', 'delete_production_log',
-            'view_any_material', 'create_material', 'update_material', 'delete_material',
-            'view_any_stock_movement', 'view_any_delivery_order', 'create_delivery_order', 'update_delivery_order', 'delete_delivery_order',
-            'view_any_purchase_order', 'create_purchase_order', 'update_purchase_order', 'delete_purchase_order',
-            'view_any_goods_receipt', 'create_goods_receipt', 'update_goods_receipt', 'delete_goods_receipt',
-            'view_any_invoice', 'create_invoice', 'update_invoice', 'delete_invoice',
-            'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo', 'create_supplier_delivery_memo',
-            'update_supplier_delivery_memo', 'delete_supplier_delivery_memo',
-            'manage-users', 'manage-roles',
-        ];
-
-        foreach ($permissions as $permission) {
-            Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
-        }
-
-        $roles = [
-            'super_admin' => [
-                'view_any_quotation', 'view_quotation', 'create_quotation', 'update_quotation', 'delete_quotation',
-                'view_any_sales_order', 'create_sales_order', 'update_sales_order', 'delete_sales_order',
-                'view_any_customer_purchase_order', 'view_customer_purchase_order', 'create_customer_purchase_order', 'update_customer_purchase_order', 'delete_customer_purchase_order',
-                'view_any_work_order', 'create_work_order', 'update_work_order', 'delete_work_order',
-                'view_any_production_log', 'create_production_log', 'update_production_log', 'delete_production_log',
-                'view_any_material', 'create_material', 'update_material', 'delete_material',
-                'view_any_stock_movement', 'view_any_delivery_order', 'create_delivery_order', 'update_delivery_order', 'delete_delivery_order',
-                'view_any_purchase_order', 'create_purchase_order', 'update_purchase_order', 'delete_purchase_order',
-                'view_any_goods_receipt', 'create_goods_receipt', 'update_goods_receipt', 'delete_goods_receipt',
-                'view_any_invoice', 'create_invoice', 'update_invoice', 'delete_invoice',
-                'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo', 'create_supplier_delivery_memo',
-                'update_supplier_delivery_memo', 'delete_supplier_delivery_memo',
-                // Super admin can manage roles and permissions
-                'manage-users', 'manage-roles',
-            ],
-            'marketing' => [
-                'view_any_quotation', 'view_quotation', 'create_quotation', 'update_quotation',
-                'view_any_sales_order', 'create_sales_order',
-                'view_any_customer_purchase_order', 'view_customer_purchase_order', 'create_customer_purchase_order', 'update_customer_purchase_order',
-            ],
-            'ppic' => [
-                'view_any_sales_order', 'view_any_work_order', 'create_work_order', 'update_work_order',
-                'view_any_production_log',
-            ],
-            'produksi' => [
-                'view_any_work_order', 'view_any_production_log', 'create_production_log', 'update_production_log',
-            ],
-            'gudang' => [
-                'view_any_material', 'view_any_stock_movement', 'view_any_purchase_order', 'view_any_goods_receipt',
-                'view_any_delivery_order', 'create_delivery_order', 'update_delivery_order',
-                'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo',
-            ],
-            'purchasing' => [
-                'view_any_material', 'view_any_purchase_order', 'create_purchase_order', 'update_purchase_order',
-                'view_any_goods_receipt', 'create_goods_receipt',
-                'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo', 'create_supplier_delivery_memo', 'update_supplier_delivery_memo',
-            ],
-            'manager' => [
-                'view_any_quotation', 'view_quotation', 'create_quotation', 'update_quotation',
-                'view_any_sales_order', 'create_sales_order', 'update_sales_order',
-                'view_any_customer_purchase_order', 'view_customer_purchase_order', 'create_customer_purchase_order', 'update_customer_purchase_order',
-                'view_any_work_order', 'create_work_order', 'update_work_order',
-                'view_any_production_log', 'create_production_log', 'update_production_log',
-                'view_any_material', 'create_material', 'update_material',
-                'view_any_stock_movement', 'view_any_delivery_order', 'create_delivery_order', 'update_delivery_order',
-                'view_any_purchase_order', 'create_purchase_order', 'update_purchase_order',
-                'view_any_goods_receipt', 'create_goods_receipt', 'update_goods_receipt',
-                'view_any_invoice', 'create_invoice', 'update_invoice',
-                'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo', 'create_supplier_delivery_memo', 'update_supplier_delivery_memo',
-                // Manager can view and create but NOT manage roles/users
-            ],
-        ];
-
-        foreach ($roles as $roleName => $rolePermissions) {
-            $role = Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
-            $role->syncPermissions($rolePermissions);
-        }
+        $this->call(RolePermissionSeeder::class);
 
         // 2 dummy accounts per role
         $roleEmails = [

@@ -23,29 +23,31 @@ class HppCalculator extends Page
 
     public string $cellCode = 'BL';
 
-    public float $lengthMm = 2000;
+    // Sengaja tanpa tipe (bukan float): Livewire meng-unset properti bertipe saat input
+    // dikosongkan, sehingga akses berikutnya melempar PropertyNotFoundException.
+    public $lengthMm = 2000;
 
-    public float $widthMm = 1200;
+    public $widthMm = 1200;
 
-    public float $thicknessMm = 20;
+    public $thicknessMm = 20;
 
-    public float $rollWidthMm = 1300;
+    public $rollWidthMm = 1300;
 
-    public float $quantity = 500;
+    public $quantity = 500;
 
     public string $unit = 'PCS';
 
-    public float $componentPerSet = 6;
+    public $componentPerSet = 6;
 
-    public float $sideAMm = 50;
+    public $sideAMm = 50;
 
-    public float $sideBMm = 50;
+    public $sideBMm = 50;
 
-    public float $wastePercentage = 10;
+    public $wastePercentage = 10;
 
-    public float $marginPercentage = 25;
+    public $marginPercentage = 25;
 
-    public float $taxPercentage = 11;
+    public $taxPercentage = 11;
 
     public ?int $corePaperId = null;
 
@@ -55,19 +57,19 @@ class HppCalculator extends Page
 
     public ?int $glueId = null;
 
-    public float $corePaperPrice = 7750;
+    public $corePaperPrice = 7750;
 
-    public float $linerPaperPrice = 8500;
+    public $linerPaperPrice = 8500;
 
-    public float $gluePrice = 20000;
+    public $gluePrice = 20000;
 
-    public float $laborRate = 35000;
+    public $laborRate = 35000;
 
-    public float $opexPerHour = 285000;
+    public $opexPerHour = 285000;
 
-    public float $capexPerHour = 425000;
+    public $capexPerHour = 425000;
 
-    public float $shippingCost = 0;
+    public $shippingCost = 0;
 
     public function mount(): void
     {
@@ -87,9 +89,44 @@ class HppCalculator extends Page
         }
     }
 
+    /**
+     * Baca angka yang diketik operator, termasuk desimal berkoma ("20,5")
+     * maupun format ribuan ("1.250,75").
+     */
+    private function toNumber(mixed $value): float
+    {
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
+        $text = trim((string) $value);
+
+        if ($text === '') {
+            return 0.0;
+        }
+
+        if (str_contains($text, ',') && str_contains($text, '.')) {
+            $text = str_replace('.', '', $text);
+        }
+
+        $text = str_replace(',', '.', $text);
+
+        return (float) preg_replace('/[^0-9.\-]/', '', $text);
+    }
+
     public function updated(string $property): void
     {
         try {
+            // Satuan mengikuti kategori produk (sama seperti form quotation):
+            // Honeycomb Core per m², Paper Pallet per set, lainnya per pcs.
+            if ($property === 'productCategory') {
+                $this->unit = match ($this->productCategory) {
+                    'CORE' => 'M2',
+                    'PALLET' => 'SET',
+                    default => 'PCS',
+                };
+            }
+
             if ($property === 'corePaperId' && $this->corePaperId) {
                 $material = Material::find($this->corePaperId);
                 if ($material) {
@@ -131,34 +168,35 @@ class HppCalculator extends Page
 
         $spec = [
             'product_type' => $this->productCategory,
-            'length_mm' => $this->lengthMm,
-            'width_mm' => $this->widthMm,
-            'thickness_mm' => $this->thicknessMm,
-            'roll_width_mm' => $this->rollWidthMm,
+            'length_mm' => $this->toNumber($this->lengthMm),
+            'width_mm' => $this->toNumber($this->widthMm),
+            'thickness_mm' => $this->toNumber($this->thicknessMm),
+            'roll_width_mm' => (float) $this->rollWidthMm,
             'cell_code' => $this->cellCode,
             'core_paper' => $map($paper($this->corePaperId)),
             'top_paper' => $map($paper($this->topPaperId)),
             'bottom_paper' => $map($paper($this->bottomPaperId)),
-            'quantity' => $this->quantity,
+            'quantity' => (float) $this->quantity,
             'unit' => $this->unit,
-            'component_per_set' => $this->componentPerSet,
-            'side_a_mm' => $this->sideAMm,
-            'side_b_mm' => $this->sideBMm,
-            'waste_percentage' => $this->wastePercentage,
+            // Komponen/set hanya relevan untuk pallet (Lini Assembling).
+            'component_per_set' => $this->productCategory === 'PALLET' ? (float) $this->componentPerSet : 1.0,
+            'side_a_mm' => (float) $this->sideAMm,
+            'side_b_mm' => (float) $this->sideBMm,
+            'waste_percentage' => (float) $this->wastePercentage,
         ];
 
         try {
             $calc = app(HoneycombCalculatorService::class)->calculate($spec);
             $cost = app(ProductionCostService::class)->calculate($calc, [
-                'core_paper_price' => $this->corePaperPrice,
-                'liner_paper_price' => $this->linerPaperPrice,
-                'glue_price' => $this->gluePrice,
-                'labor_rate_per_hour' => $this->laborRate,
-                'opex_machine_per_hour' => $this->opexPerHour,
-                'capex_machine_per_hour' => $this->capexPerHour,
-                'margin_percentage' => $this->marginPercentage,
-                'tax_percentage' => $this->taxPercentage,
-                'shipping_cost' => $this->shippingCost,
+                'core_paper_price' => (float) $this->corePaperPrice,
+                'liner_paper_price' => (float) $this->linerPaperPrice,
+                'glue_price' => (float) $this->gluePrice,
+                'labor_rate_per_hour' => (float) $this->laborRate,
+                'opex_machine_per_hour' => (float) $this->opexPerHour,
+                'capex_machine_per_hour' => (float) $this->capexPerHour,
+                'margin_percentage' => (float) $this->marginPercentage,
+                'tax_percentage' => (float) $this->taxPercentage,
+                'shipping_cost' => (float) $this->shippingCost,
             ]);
 
             return ['calc' => $calc, 'cost' => $cost];

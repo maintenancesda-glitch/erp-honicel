@@ -286,6 +286,7 @@ class CustomerPurchaseOrderStatusService
         return match ($itemType) {
             'HONEYCOMB' => 'CORE',
             'CNC' => 'DIE_CUT',
+            'PAPAN_KECIL' => 'PAPAN_KECIL',
             'SIKU' => 'EDGE_PROTECTOR',
             default => 'BOARD',
         };

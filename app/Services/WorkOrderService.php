@@ -28,12 +28,20 @@ class WorkOrderService
     public function createFromSalesOrderItem(\App\Models\SalesOrderItem $item, array $attributes = []): WorkOrder
     {
         return DB::transaction(function () use ($item, $attributes) {
+            $remaining = $item->remainingToProduceQty();
+
+            if ($remaining <= 0) {
+                throw new DomainValidationException(
+                    "Item Sales Order {$item->description} sudah diproduksi penuh; tidak ada sisa qty untuk SPK baru."
+                );
+            }
+
             $workOrder = WorkOrder::create(array_merge([
                 'number' => app(DocumentNumberService::class)->generate('WO'),
                 'sales_order_item_id' => $item->id,
                 'product_id' => $item->product_id,
                 'description' => $item->description,
-                'target_qty' => $item->remainingQty(),
+                'target_qty' => $remaining,
                 'unit' => $item->unit,
                 'scheduled_date' => $item->salesOrder?->delivery_date ?? now()->addDays(7),
                 'start_time' => '08:00',
@@ -140,6 +148,18 @@ class WorkOrderService
      */
     public function postProductionLog(ProductionLog $log): ProductionLog
     {
+        $totalUsage = (float) $log->core_paper_used_kg
+            + (float) $log->skin_paper_used_kg
+            + (float) $log->glue_used_kg;
+
+        // Pemakaian bahan aktual diisi manual operator; tanpa nilai ini stok
+        // bahan tidak akan terpotong walaupun FG bertambah.
+        if (! ProductionLog::skipsMassBalanceFor((string) $log->machine_name) && $totalUsage <= 0) {
+            throw new DomainValidationException(
+                'Pemakaian bahan aktual belum diisi. Isi berat kertas/lem yang benar-benar dipakai (kg) sebelum memposting laporan produksi.'
+            );
+        }
+
         $balance = $log->massBalance();
 
         if (! $balance['skipped'] && ! $balance['within_tolerance'] && !$log->diff_reason) {
@@ -195,15 +215,21 @@ class WorkOrderService
                 ->where('status', 'POSTED')
                 ->sum('good_qty');
 
-            $status = $produced >= (float) $workOrder->target_qty
-                ? 'COMPLETED'
-                : ($produced > 0 ? 'IN_PROGRESS' : $workOrder->status);
+            // Status mengikuti hasil produksi terposting: kurang dari target =
+            // selesai sebagian, mencapai target = selesai penuh.
+            if ($workOrder->status === 'CANCELLED') {
+                $status = 'CANCELLED';
+            } elseif ($produced >= (float) $workOrder->target_qty) {
+                $status = 'COMPLETED';
+            } elseif ($produced > 0) {
+                $status = 'PARTIAL';
+            } else {
+                $status = $workOrder->status;
+            }
 
             $workOrder->update(['produced_qty' => $produced, 'status' => $status]);
 
-            if ($workOrder->salesOrderItem?->salesOrder && $status === 'IN_PROGRESS') {
-                $workOrder->salesOrderItem->salesOrder->update(['status' => 'IN_PRODUCTION']);
-            }
+            $this->syncSalesOrder($workOrder);
 
             return $log->refresh();
         });
@@ -242,6 +268,35 @@ class WorkOrderService
         }
 
         return array_filter($usage, fn ($qty) => $qty > 0);
+    }
+
+    /**
+     * Sinkronkan qty hasil produksi dan status Sales Order setelah SPK diposting.
+     * Sisa qty produksi dihitung dari akumulasi SPK, sisa kirim tetap dari surat jalan.
+     */
+    public function syncSalesOrder(WorkOrder $workOrder): void
+    {
+        $item = $workOrder->salesOrderItem;
+
+        if (! $item) {
+            return;
+        }
+
+        $produced = (float) $item->workOrders()
+            ->where('status', '!=', 'CANCELLED')
+            ->sum('produced_qty');
+
+        $item->update(['produced_quantity' => $produced]);
+
+        $order = $item->salesOrder;
+
+        if (! $order || in_array($order->status, ['CANCELLED', 'SHIPPED', 'COMPLETED'], true)) {
+            return;
+        }
+
+        if ($produced > 0 && in_array($order->status, ['DRAFT', 'CONFIRMED', 'IN_PRODUCTION'], true)) {
+            $order->update(['status' => 'IN_PRODUCTION']);
+        }
     }
 
     /** Potong berat roll FIFO sesuai pemakaian aktual. */

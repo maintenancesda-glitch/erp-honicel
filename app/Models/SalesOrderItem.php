@@ -12,7 +12,7 @@ class SalesOrderItem extends Model
         'sales_order_id', 'customer_purchase_order_item_id', 'quotation_item_id', 'product_id', 'description', 'product_category',
         'length_mm', 'width_mm', 'thickness_mm', 'cell_size_mm', 'cell_code', 'roll_width_mm',
         'core_paper_material_id', 'top_paper_material_id', 'bottom_paper_material_id', 'glue_material_id',
-        'quantity', 'delivered_quantity', 'unit', 'component_per_set', 'side_a_mm', 'side_b_mm',
+        'quantity', 'delivered_quantity', 'produced_quantity', 'unit', 'component_per_set', 'side_a_mm', 'side_b_mm',
         'waste_percentage', 'unit_weight_kg', 'total_weight_kg', 'unit_price', 'subtotal', 'calc_snapshot',
     ];
 
@@ -26,6 +26,7 @@ class SalesOrderItem extends Model
             'roll_width_mm' => 'decimal:2',
             'quantity' => 'decimal:4',
             'delivered_quantity' => 'decimal:4',
+            'produced_quantity' => 'decimal:4',
             'component_per_set' => 'decimal:2',
             'side_a_mm' => 'decimal:2',
             'side_b_mm' => 'decimal:2',
@@ -86,5 +87,11 @@ class SalesOrderItem extends Model
     public function remainingQty(): float
     {
         return max(0, (float) $this->quantity - (float) $this->delivered_quantity);
+    }
+
+    /** Sisa qty yang belum diproduksi SPK (dipakai sebagai target SPK berikutnya). */
+    public function remainingToProduceQty(): float
+    {
+        return max(0, (float) $this->quantity - (float) $this->produced_quantity);
     }
 }

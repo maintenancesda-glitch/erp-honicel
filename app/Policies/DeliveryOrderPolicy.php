@@ -15,7 +15,7 @@ class DeliveryOrderPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('view_any_delivery::order');
+        return $user->can('view_any_delivery_order');
     }
 
     /**
@@ -23,7 +23,7 @@ class DeliveryOrderPolicy
      */
     public function view(User $user, DeliveryOrder $deliveryOrder): bool
     {
-        return $user->can('view_delivery::order');
+        return $user->can('view_delivery_order');
     }
 
     /**
@@ -31,7 +31,7 @@ class DeliveryOrderPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('create_delivery::order');
+        return $user->can('create_delivery_order');
     }
 
     /**
@@ -39,7 +39,7 @@ class DeliveryOrderPolicy
      */
     public function update(User $user, DeliveryOrder $deliveryOrder): bool
     {
-        return $user->can('update_delivery::order');
+        return $user->can('update_delivery_order');
     }
 
     /**
@@ -47,7 +47,7 @@ class DeliveryOrderPolicy
      */
     public function delete(User $user, DeliveryOrder $deliveryOrder): bool
     {
-        return $user->can('delete_delivery::order');
+        return $user->can('delete_delivery_order');
     }
 
     /**
@@ -55,7 +55,7 @@ class DeliveryOrderPolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $user->can('delete_any_delivery::order');
+        return $user->can('delete_any_delivery_order');
     }
 
     /**
@@ -63,7 +63,7 @@ class DeliveryOrderPolicy
      */
     public function forceDelete(User $user, DeliveryOrder $deliveryOrder): bool
     {
-        return $user->can('force_delete_delivery::order');
+        return $user->can('force_delete_delivery_order');
     }
 
     /**
@@ -71,7 +71,7 @@ class DeliveryOrderPolicy
      */
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can('force_delete_any_delivery::order');
+        return $user->can('force_delete_any_delivery_order');
     }
 
     /**
@@ -79,7 +79,7 @@ class DeliveryOrderPolicy
      */
     public function restore(User $user, DeliveryOrder $deliveryOrder): bool
     {
-        return $user->can('restore_delivery::order');
+        return $user->can('restore_delivery_order');
     }
 
     /**
@@ -87,7 +87,7 @@ class DeliveryOrderPolicy
      */
     public function restoreAny(User $user): bool
     {
-        return $user->can('restore_any_delivery::order');
+        return $user->can('restore_any_delivery_order');
     }
 
     /**
@@ -95,7 +95,7 @@ class DeliveryOrderPolicy
      */
     public function replicate(User $user, DeliveryOrder $deliveryOrder): bool
     {
-        return $user->can('replicate_delivery::order');
+        return $user->can('replicate_delivery_order');
     }
 
     /**
@@ -103,6 +103,6 @@ class DeliveryOrderPolicy
      */
     public function reorder(User $user): bool
     {
-        return $user->can('reorder_delivery::order');
+        return $user->can('reorder_delivery_order');
     }
 }

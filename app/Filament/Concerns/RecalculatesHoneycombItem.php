@@ -4,6 +4,7 @@ namespace App\Filament\Concerns;
 
 use App\Models\Material;
 use App\Services\HoneycombCalculatorService;
+use App\Services\ItemDescriptionService;
 use App\Services\ProductionCostService;
 use Filament\Forms\Get;
 use Filament\Forms\Set;
@@ -16,12 +17,28 @@ trait RecalculatesHoneycombItem
      */
     protected static function recalculateItem(Get $get, Set $set): void
     {
+        $category = $get('product_category') ?: 'BOARD';
+        $isCore = $category === 'CORE';
+        $isSiku = $category === 'EDGE_PROTECTOR';
+
+        static::syncDescription($get, $set);
+
         $quantity = (float) ($get('quantity') ?: 0);
         $length = (float) ($get('length_mm') ?: 0);
         $width = (float) ($get('width_mm') ?: 0);
         $thickness = (float) ($get('thickness_mm') ?: 0);
 
-        if ($quantity <= 0 || $length <= 0 || $width <= 0 || $thickness <= 0) {
+        // Honeycomb Core dijual per m² dan siku memakai Sisi A/B, sehingga Panjang/Lebar
+        // tidak wajib diisi untuk kategori tersebut (lihat toggleMktSpecFields di prototipe).
+        if ($quantity <= 0 || $thickness <= 0) {
+            return;
+        }
+
+        if (! $isCore && $length <= 0) {
+            return;
+        }
+
+        if (! $isCore && ! $isSiku && $width <= 0) {
             return;
         }
 
@@ -90,6 +107,35 @@ trait RecalculatesHoneycombItem
                 'error' => $e->getMessage(),
             ]);
             \Illuminate\Support\Facades\Notification::make()->title('Kalkulasi gagal')->body($e->getMessage())->danger()->send();
+        }
+    }
+
+    /**
+     * Isi Deskripsi item otomatis dari spesifikasi (HCB/HCC/SIK/HCP/CNC/PPK).
+     * Deskripsi lama dibiarkan bila spesifikasi belum lengkap.
+     */
+    protected static function syncDescription(Get $get, Set $set): void
+    {
+        $paperName = fn ($id) => $id ? Material::find($id)?->name : null;
+
+        $description = app(ItemDescriptionService::class)->make(
+            $get('product_category') ?: 'BOARD',
+            [
+                'length_mm' => $get('length_mm'),
+                'width_mm' => $get('width_mm'),
+                'thickness_mm' => $get('thickness_mm'),
+                'cell_code' => $get('cell_code'),
+                'roll_width_mm' => $get('roll_width_mm'),
+                'side_a_mm' => $get('side_a_mm'),
+                'side_b_mm' => $get('side_b_mm'),
+                'core_paper' => $paperName($get('core_paper_material_id')),
+                'top_paper' => $paperName($get('top_paper_material_id')),
+                'bottom_paper' => $paperName($get('bottom_paper_material_id')),
+            ]
+        );
+
+        if ($description) {
+            $set('description', $description);
         }
     }
 

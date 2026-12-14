@@ -31,7 +31,7 @@ class SupplierDeliveryMemoTest extends TestCase
         $this->actingAs(User::where('email', 'admin@honicel.co.id')->firstOrFail());
     }
 
-    private function makePurchaseOrder(float $quantity = 1000, ?Material $material = null): PurchaseOrder
+    private function makePurchaseOrder(float $quantity = 1000, ?Material $material = null, string $status = 'ORDERED'): PurchaseOrder
     {
         $material ??= Material::where('category', 'PAPER_ROLL')->firstOrFail();
 
@@ -40,7 +40,7 @@ class SupplierDeliveryMemoTest extends TestCase
             'supplier_id' => Supplier::firstOrFail()->id,
             'order_date' => now(),
             'expected_date' => now()->addDays(3),
-            'status' => 'ORDERED',
+            'status' => $status,
             'total' => $quantity * 7750,
             'created_by' => auth()->id(),
         ]);
@@ -273,6 +273,22 @@ class SupplierDeliveryMemoTest extends TestCase
         $this->assertEqualsWithDelta(250, (float) $memo->refresh()->items()->first()->quantity, 0.0001);
     }
 
+    public function test_po_berstatus_draft_tidak_bisa_dibuatkan_memo(): void
+    {
+        $po = $this->makePurchaseOrder(1000, status: 'DRAFT');
+
+        $this->assertArrayNotHasKey($po->id, app(SupplierDeliveryMemoService::class)->eligiblePurchaseOrders());
+
+        try {
+            $this->makeMemo($po, 100);
+            $this->fail('PO draft seharusnya tidak bisa dibuatkan memo pengiriman.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('Dipesan', $e->getMessage());
+        }
+
+        $this->assertSame(0, SupplierDeliveryMemo::where('purchase_order_id', $po->id)->count());
+    }
+
     public function test_halaman_memo_dan_detail_realisasi_dapat_dirender(): void
     {
         $po = $this->makePurchaseOrder(1000);
@@ -294,8 +310,10 @@ class SupplierDeliveryMemoTest extends TestCase
     {
         $this->assertTrue(SupplierDeliveryMemoResource::canViewAny());
 
+        // Semua role boleh melihat memo, tetapi hanya role terkait yang boleh membuat.
         $this->actingAs(User::where('email', 'produksi1@honicel.co.id')->firstOrFail());
-        $this->assertFalse(SupplierDeliveryMemoResource::canViewAny());
+        $this->assertTrue(SupplierDeliveryMemoResource::canViewAny());
+        $this->assertFalse(SupplierDeliveryMemoResource::canCreate());
 
         $this->actingAs(User::where('email', 'gudang1@honicel.co.id')->firstOrFail());
         $this->assertTrue(SupplierDeliveryMemoResource::canViewAny());

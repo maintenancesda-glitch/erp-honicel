@@ -48,13 +48,46 @@
         </tbody>
     </table>
 
-    <p class="muted">Barang diterima dalam keadaan baik dan jumlah sesuai dengan surat jalan ini.</p>
-
-    <table class="signature">
+    <table class="notes">
         <tr>
-            <td><div class="line">Hormat Kami (Gudang)</div></td>
-            <td><div class="line">Driver</div></td>
-            <td><div class="line">Penerima</div></td>
+            <td class="notes-title">Catatan :</td>
+            <td>
+                <ol>
+                    <li>Barang yang sudah di luar PT Honicel Indonesia sudah bukan menjadi tanggung jawab kami.</li>
+                    <li>Jika customer atau supir ekspedisi yang mengambil barang telah menandatangani surat jalan ini, maka berarti barang dalam keadaan baik dan tidak ada kerusakan apapun.</li>
+                    <li>Bahwa semua supply Honicel berlaku mengikuti syarat dan ketentuan umum penjualan dan pengiriman Honicel Indonesia.</li>
+                </ol>
+            </td>
+        </tr>
+    </table>
+
+    <table class="signature signature-doc">
+        <tr>
+            <td>
+                <div class="signature-label">Diterima Oleh</div>
+                <div class="signature-label">Customer / Pengemudi</div>
+            </td>
+            <td>
+                <div class="signature-label">Admin</div>
+            </td>
+            <td>
+                <div class="signature-label">Hormat Kami,</div>
+                <div class="signature-label">PT Honicel Indonesia</div>
+            </td>
+        </tr>
+        <tr class="sign-line-row">
+            @for ($i = 0; $i < 3; $i++)
+                <td><div class="sign-line">(<span class="rule"></span>)</div></td>
+            @endfor
+        </tr>
+    </table>
+
+    <table class="copy-note">
+        <tr>
+            <td>Note : - Putih (Kembali)</td>
+            <td>- Merah (Customer)</td>
+            <td>- Kuning (Security)</td>
+            <td>- Biru &amp; Hijau (Arsip)</td>
         </tr>
     </table>
 @endsection

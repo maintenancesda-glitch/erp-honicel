@@ -15,7 +15,7 @@ class CoreCellFactorPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('view_any_core::cell::factor');
+        return $user->can('view_any_core_cell_factor');
     }
 
     /**
@@ -23,7 +23,7 @@ class CoreCellFactorPolicy
      */
     public function view(User $user, CoreCellFactor $coreCellFactor): bool
     {
-        return $user->can('view_core::cell::factor');
+        return $user->can('view_core_cell_factor');
     }
 
     /**
@@ -31,7 +31,7 @@ class CoreCellFactorPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('create_core::cell::factor');
+        return $user->can('create_core_cell_factor');
     }
 
     /**
@@ -39,7 +39,7 @@ class CoreCellFactorPolicy
      */
     public function update(User $user, CoreCellFactor $coreCellFactor): bool
     {
-        return $user->can('update_core::cell::factor');
+        return $user->can('update_core_cell_factor');
     }
 
     /**
@@ -47,7 +47,7 @@ class CoreCellFactorPolicy
      */
     public function delete(User $user, CoreCellFactor $coreCellFactor): bool
     {
-        return $user->can('delete_core::cell::factor');
+        return $user->can('delete_core_cell_factor');
     }
 
     /**
@@ -55,7 +55,7 @@ class CoreCellFactorPolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $user->can('delete_any_core::cell::factor');
+        return $user->can('delete_any_core_cell_factor');
     }
 
     /**
@@ -63,7 +63,7 @@ class CoreCellFactorPolicy
      */
     public function forceDelete(User $user, CoreCellFactor $coreCellFactor): bool
     {
-        return $user->can('force_delete_core::cell::factor');
+        return $user->can('force_delete_core_cell_factor');
     }
 
     /**
@@ -71,7 +71,7 @@ class CoreCellFactorPolicy
      */
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can('force_delete_any_core::cell::factor');
+        return $user->can('force_delete_any_core_cell_factor');
     }
 
     /**
@@ -79,7 +79,7 @@ class CoreCellFactorPolicy
      */
     public function restore(User $user, CoreCellFactor $coreCellFactor): bool
     {
-        return $user->can('restore_core::cell::factor');
+        return $user->can('restore_core_cell_factor');
     }
 
     /**
@@ -87,7 +87,7 @@ class CoreCellFactorPolicy
      */
     public function restoreAny(User $user): bool
     {
-        return $user->can('restore_any_core::cell::factor');
+        return $user->can('restore_any_core_cell_factor');
     }
 
     /**
@@ -95,7 +95,7 @@ class CoreCellFactorPolicy
      */
     public function replicate(User $user, CoreCellFactor $coreCellFactor): bool
     {
-        return $user->can('replicate_core::cell::factor');
+        return $user->can('replicate_core_cell_factor');
     }
 
     /**
@@ -103,6 +103,6 @@ class CoreCellFactorPolicy
      */
     public function reorder(User $user): bool
     {
-        return $user->can('reorder_core::cell::factor');
+        return $user->can('reorder_core_cell_factor');
     }
 }

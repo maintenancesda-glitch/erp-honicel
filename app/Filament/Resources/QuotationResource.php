@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasGuardedDelete;
 use App\Filament\Concerns\RecalculatesHoneycombItem;
 use App\Filament\Resources\QuotationResource\Pages;
 use App\Models\Material;
@@ -21,6 +22,8 @@ use Illuminate\Support\HtmlString;
 
 class QuotationResource extends Resource
 {
+    use HasGuardedDelete;
+
     use RecalculatesHoneycombItem;
 
     protected static ?string $model = Quotation::class;
@@ -71,7 +74,8 @@ class QuotationResource extends Resource
                 ->collapsible()
                 ->itemLabel(fn (array $state) => ($state['description'] ?? 'Item').' — '.($state['quantity'] ?? 0).' '.($state['unit'] ?? ''))
                 ->schema([
-                    Forms\Components\TextInput::make('description')->label('Deskripsi')->required()->columnSpan(6),
+                    Forms\Components\TextInput::make('description')->label('Deskripsi')->required()->columnSpan(6)
+                        ->helperText('Terisi otomatis dari spesifikasi di bawah (masih bisa diubah manual).'),
                     Forms\Components\Select::make('product_category')->label('Kategori Produk')->columnSpan(3)
                         ->options([
                             'CORE' => 'Honeycomb Core',
@@ -79,8 +83,18 @@ class QuotationResource extends Resource
                             'PALLET' => 'Paper Pallet',
                             'EDGE_PROTECTOR' => 'Edge Protector / Siku',
                             'DIE_CUT' => 'Die-Cut Packaging',
+                            'PAPAN_KECIL' => 'Papan Potong Kecil',
                         ])->default('BOARD')->required()->live()
-                        ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)),
+                        ->afterStateUpdated(function (Get $get, Set $set, ?string $state) {
+                            // Satuan mengikuti kategori produk (prototipe: Honeycomb m², Assembling Set, lainnya Pcs).
+                            $set('unit', match ($state) {
+                                'CORE' => 'M2',
+                                'PALLET' => 'SET',
+                                default => 'PCS',
+                            });
+
+                            static::recalculateItem($get, $set);
+                        }),
                     Forms\Components\Select::make('product_id')->label('Produk (opsional)')->columnSpan(3)
                         ->relationship('product', 'name')->searchable()->preload(),
 
@@ -97,23 +111,35 @@ class QuotationResource extends Resource
                         }),
                     Forms\Components\TextInput::make('cell_size_mm')->label('Ukuran Cell (mm)')->numeric()->columnSpan(2)->live(onBlur: true)
                         ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)),
-                    Forms\Components\TextInput::make('length_mm')->label('Panjang (mm)')->numeric()->required()->columnSpan(2)->live(onBlur: true)
+                    Forms\Components\TextInput::make('length_mm')->label('Panjang (mm)')->numeric()->columnSpan(2)->live(onBlur: true)
+                        ->required(fn (Get $get) => $get('product_category') !== 'CORE')
+                        ->disabled(fn (Get $get) => $get('product_category') === 'CORE')
+                        ->dehydrated()
+                        ->helperText(fn (Get $get) => $get('product_category') === 'CORE' ? 'Honeycomb Core dijual per m² — panjang tidak dipakai.' : null)
                         ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)),
-                    Forms\Components\TextInput::make('width_mm')->label('Lebar (mm)')->numeric()->required()->columnSpan(2)->live(onBlur: true)
+                    Forms\Components\TextInput::make('width_mm')->label('Lebar (mm)')->numeric()->columnSpan(2)->live(onBlur: true)
+                        ->required(fn (Get $get) => ! in_array($get('product_category'), ['CORE', 'EDGE_PROTECTOR'], true))
+                        ->disabled(fn (Get $get) => in_array($get('product_category'), ['CORE', 'EDGE_PROTECTOR'], true))
+                        ->dehydrated()
                         ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)),
                     Forms\Components\TextInput::make('thickness_mm')->label('Tebal (mm)')->numeric()->required()->columnSpan(2)->live(onBlur: true)
                         ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)),
                     Forms\Components\TextInput::make('roll_width_mm')->label('Lebar Roll (mm)')->numeric()->default(1300)->columnSpan(2)->live(onBlur: true)
                         ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)),
 
-                    Forms\Components\Select::make('core_paper_material_id')->label('Kertas Core/Medium')->columnSpan(4)
+                    Forms\Components\Select::make('core_paper_material_id')
+                        ->label(fn (Get $get) => $get('product_category') === 'EDGE_PROTECTOR' ? 'Kertas Chip/Inti' : 'Kertas Core/Medium')
+                        ->columnSpan(4)
                         ->options(fn () => Material::query()->where('category', 'PAPER_ROLL')
                             ->orderBy('name')->get()->mapWithKeys(
                                 fn (Material $m) => [$m->id => $m->name.' — '.$m->gsm.' GSM']
                             ))
                         ->searchable()->required()->live()
                         ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)),
-                    Forms\Components\Select::make('top_paper_material_id')->label('Kertas Atas (Top)')->columnSpan(4)
+                    Forms\Components\Select::make('top_paper_material_id')
+                        ->label(fn (Get $get) => $get('product_category') === 'EDGE_PROTECTOR' ? 'Kertas Linear (Luar)' : 'Kertas Atas (Top)')
+                        ->hidden(fn (Get $get) => $get('product_category') === 'CORE')
+                        ->columnSpan(4)
                         ->options(fn () => Material::query()->where('category', 'PAPER_ROLL')
                             ->orderBy('name')->get()->mapWithKeys(
                                 fn (Material $m) => [$m->id => $m->name.' — '.$m->gsm.' GSM']
@@ -121,6 +147,7 @@ class QuotationResource extends Resource
                         ->searchable()->live()
                         ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)),
                     Forms\Components\Select::make('bottom_paper_material_id')->label('Kertas Bawah (Bottom)')->columnSpan(4)
+                        ->hidden(fn (Get $get) => in_array($get('product_category'), ['CORE', 'EDGE_PROTECTOR'], true))
                         ->options(fn () => Material::query()->where('category', 'PAPER_ROLL')
                             ->orderBy('name')->get()->mapWithKeys(
                                 fn (Material $m) => [$m->id => $m->name.' — '.$m->gsm.' GSM']
@@ -142,10 +169,13 @@ class QuotationResource extends Resource
                     Forms\Components\TextInput::make('waste_percentage')->label('Waste (%)')->numeric()->default(10)->columnSpan(2)->live(onBlur: true)
                         ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)),
                     Forms\Components\TextInput::make('component_per_set')->label('Komponen/Set')->numeric()->default(1)->columnSpan(2)->live(onBlur: true)
+                        ->visible(fn (Get $get) => $get('product_category') === 'PALLET')
                         ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)),
                     Forms\Components\TextInput::make('side_a_mm')->label('Sisi A (mm)')->numeric()->default(50)->columnSpan(2)->live(onBlur: true)
+                        ->visible(fn (Get $get) => $get('product_category') === 'EDGE_PROTECTOR')
                         ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)),
                     Forms\Components\TextInput::make('side_b_mm')->label('Sisi B (mm)')->numeric()->default(50)->columnSpan(2)->live(onBlur: true)
+                        ->visible(fn (Get $get) => $get('product_category') === 'EDGE_PROTECTOR')
                         ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)),
 
                     Forms\Components\Placeholder::make('calc_preview')->columnSpanFull()
@@ -207,8 +237,14 @@ class QuotationResource extends Resource
                 ]),
             ])
             ->actions([
+                Tables\Actions\ViewAction::make()->modalWidth('7xl'),
                 Tables\Actions\EditAction::make()->modalWidth('7xl')
                     ->after(fn (Quotation $record) => app(QuotationService::class)->recalculate($record)),
+                static::guardedDeleteAction(function (Quotation $record): void {
+                    if ($record->status === 'CONVERTED' || $record->salesOrders()->exists()) {
+                        throw new \RuntimeException('Quotation sudah dikonversi menjadi sales order sehingga tidak dapat dihapus.');
+                    }
+                }),
                 Tables\Actions\Action::make('pdf')->label('PDF')->icon('heroicon-o-printer')->color('danger')
                     ->url(fn (Quotation $record) => route('quotations.pdf', $record))->openUrlInNewTab(),
                 Tables\Actions\Action::make('convert')->label('Jadikan SO')->icon('heroicon-o-arrow-right-circle')

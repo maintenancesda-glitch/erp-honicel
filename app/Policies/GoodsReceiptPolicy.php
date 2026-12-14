@@ -15,7 +15,7 @@ class GoodsReceiptPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('view_any_goods::receipt');
+        return $user->can('view_any_goods_receipt');
     }
 
     /**
@@ -23,7 +23,7 @@ class GoodsReceiptPolicy
      */
     public function view(User $user, GoodsReceipt $goodsReceipt): bool
     {
-        return $user->can('view_goods::receipt');
+        return $user->can('view_goods_receipt');
     }
 
     /**
@@ -31,7 +31,7 @@ class GoodsReceiptPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('create_goods::receipt');
+        return $user->can('create_goods_receipt');
     }
 
     /**
@@ -39,7 +39,7 @@ class GoodsReceiptPolicy
      */
     public function update(User $user, GoodsReceipt $goodsReceipt): bool
     {
-        return $user->can('update_goods::receipt');
+        return $user->can('update_goods_receipt');
     }
 
     /**
@@ -47,7 +47,7 @@ class GoodsReceiptPolicy
      */
     public function delete(User $user, GoodsReceipt $goodsReceipt): bool
     {
-        return $user->can('delete_goods::receipt');
+        return $user->can('delete_goods_receipt');
     }
 
     /**
@@ -55,7 +55,7 @@ class GoodsReceiptPolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $user->can('delete_any_goods::receipt');
+        return $user->can('delete_any_goods_receipt');
     }
 
     /**
@@ -63,7 +63,7 @@ class GoodsReceiptPolicy
      */
     public function forceDelete(User $user, GoodsReceipt $goodsReceipt): bool
     {
-        return $user->can('force_delete_goods::receipt');
+        return $user->can('force_delete_goods_receipt');
     }
 
     /**
@@ -71,7 +71,7 @@ class GoodsReceiptPolicy
      */
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can('force_delete_any_goods::receipt');
+        return $user->can('force_delete_any_goods_receipt');
     }
 
     /**
@@ -79,7 +79,7 @@ class GoodsReceiptPolicy
      */
     public function restore(User $user, GoodsReceipt $goodsReceipt): bool
     {
-        return $user->can('restore_goods::receipt');
+        return $user->can('restore_goods_receipt');
     }
 
     /**
@@ -87,7 +87,7 @@ class GoodsReceiptPolicy
      */
     public function restoreAny(User $user): bool
     {
-        return $user->can('restore_any_goods::receipt');
+        return $user->can('restore_any_goods_receipt');
     }
 
     /**
@@ -95,7 +95,7 @@ class GoodsReceiptPolicy
      */
     public function replicate(User $user, GoodsReceipt $goodsReceipt): bool
     {
-        return $user->can('replicate_goods::receipt');
+        return $user->can('replicate_goods_receipt');
     }
 
     /**
@@ -103,6 +103,6 @@ class GoodsReceiptPolicy
      */
     public function reorder(User $user): bool
     {
-        return $user->can('reorder_goods::receipt');
+        return $user->can('reorder_goods_receipt');
     }
 }

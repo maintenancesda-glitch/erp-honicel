@@ -120,8 +120,10 @@ class MaterialResource extends Resource
                             ]);
                         }
                     }),
+                Tables\Actions\ViewAction::make()->modalWidth('5xl'),
                 Tables\Actions\EditAction::make()->modalWidth('5xl'),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->visible(fn (Material $record) => auth()->user()?->can('delete', $record) ?? false),
             ])
             ->bulkActions([
                 Tables\Actions\DeleteBulkAction::make(),

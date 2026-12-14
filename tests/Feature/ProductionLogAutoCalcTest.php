@@ -61,7 +61,7 @@ class ProductionLogAutoCalcTest extends TestCase
         $data = $component->get('mountedActionsData.0');
 
         $this->assertSame($wo->id, $data['work_order_id']);
-        $this->assertSame('Mesin Laminating Lini 1', $data['machine_name']);
+        $this->assertSame('Mesin Laminating 1', $data['machine_name']);
         $this->assertSame('SHIFT_1', $data['shift']);
         $this->assertSame(15, $data['machine_data']['cell_mm']);
         $this->assertSame(2440, $data['machine_data']['length_mm']);
