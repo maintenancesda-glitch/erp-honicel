@@ -148,7 +148,7 @@ Aplikasi: sudah memakai **user + role Filament** (`super_admin`, `manager`,
 ### Butuh perubahan skema / data tambahan
 
 - [ ] **Master part mesin** + rincian downtime per kejadian → agar pareto "part mana yang paling sering rusak" bisa akurat (sudah dirancang di `docs/TAHAP_2_LAPORAN_PRODUKSI.md`)
-- [ ] **Standar kecepatan 4 mesin** (Potong, CNC, Siku, Slitting) → agar OEE 4 mesin itu tidak `n/a`
+- [ ] **Konversi speed Potong & Siku ke pcs** → angkanya sudah ada di master dan di `Simulasi_PPIC_PO_Monitoring.xlsx` (sheet 5 & 7), yang belum hanya rumus konversinya di `OeeService::rateInfo()`; rincian di `docs/STANDAR_SPEED_MESIN.md`
 - [ ] **Waste curah vs press ball** → butuh penanda di laporan produksi / master material (siku & paper core tidak dipress)
 - [ ] **Optimizer roll 2D/4D** → butuh stok roll per lebar (sebagian sudah ada di `core_cell_factors` / stok material)
 - [ ] **Pallet sumber** → traceability rantai antar batch butuh relasi pallet antar laporan
@@ -168,7 +168,7 @@ Aplikasi: sudah memakai **user + role Filament** (`super_admin`, `manager`,
 | **P3** | Panel Waste → Press Ball → Penjualan (Ball vs Curah) | Sangat spesifik Honicel, butuh kesepakatan definisi | Sedang |
 | **P3** | Simulator speed/SDM/kapasitas | Perlu angka standar mesin | Sedang |
 | **P4** | Kalkulator packing palet, siku/slitting, optimizer roll | Pelengkap kalkulator | Sedang–besar |
-| **P4** | Standar kecepatan 4 mesin & downtime per kejadian | Butuh data dari PPIC/maintenance | Besar |
+| **P4** | Konversi speed Potong & Siku (data sudah ada) dan downtime per kejadian | Butuh data maintenance | Sedang–besar |
 
 ---
 
@@ -210,3 +210,7 @@ Aplikasi: sudah memakai **user + role Filament** (`super_admin`, `manager`,
   kejadian). Dokumen ini melengkapinya dari sisi tampilan/analisis.
 - Temuan IDOR endpoint PDF di `docs/AUDIT_KEAMANAN_TUNNEL.md` masih terbuka dan
   relevan: menambah ekspor PDF berarti menambah permukaan yang harus ikut dijaga.
+- Parameter speed mesin dari PPIC sudah dicatat beserta rumus konversinya di
+  `docs/STANDAR_SPEED_MESIN.md` (sumber: `Simulasi_PPIC_PO_Monitoring.xlsx`).
+  Angka di master `production_lines` sudah cocok; yang belum hanya konversi
+  m/menit ke pcs untuk Potong dan Siku sehingga OEE-nya masih `n/a`.
