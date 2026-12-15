@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ProductionLine;
 use App\Models\ProductionLog;
+use App\Models\WorkOrder;
 use Illuminate\Support\Collection;
 
 /**
@@ -55,7 +56,7 @@ class OeeService
             ? $goodQty / ($goodQty + $rejectQty)
             : null;
 
-        $rate = $this->rateInfo($process, $line, $machineData);
+        $rate = $this->rateInfo($process, $line, $machineData, $log->workOrder);
         $notes = [];
 
         if ($log->run_minutes === null) {
@@ -252,9 +253,17 @@ class OeeService
      * ECK: speed_avg adalah potong/menit (satu potong = satu layer setebal
      * tebal potong). Meter/menit = potong/menit × tebal (mm) ÷ 1000.
      *
+     * Potong: yield per papan induk ÷ (jarak lintasan ÷ speed + handling).
+     * Siku: speed rumus panjang/tebal ÷ meter per pcs.
+     * CNC: speed ÷ keliling lintasan per pcs.
+     * Slitting: speed ÷ panjang roll hasil.
+     *
+     * Rate di sini adalah kecepatan teoretis (tanpa faktor efisiensi/waste),
+     * supaya performance OEE mengukur efisiensi yang sebenarnya.
+     *
      * @return array{rate: ?float, unit: string, basis: string, note: ?string, reason: ?string}
      */
-    public function rateInfo(?string $process, ?ProductionLine $line, array $data): array
+    public function rateInfo(?string $process, ?ProductionLine $line, array $data, ?WorkOrder $workOrder = null): array
     {
         $sim = (array) config('honeycomb.sim_params');
         $speed = $line && (float) $line->speed_avg > 0 ? (float) $line->speed_avg : null;
@@ -333,16 +342,194 @@ class OeeService
                 ];
 
             case 'CUTTING':
-                return $empty + ['reason' => 'Kecepatan Potong Papan Kecil (m/menit lintasan) belum terkonversi ke pcs.'];
+                $lengthMm = (float) ($data['cut_length_mm'] ?? 0);
+                $widthMm = (float) ($data['cut_width_mm'] ?? 0);
+                $thicknessMm = (float) ($data['cut_thickness_mm'] ?? 0);
+
+                if ($lengthMm <= 0 || $widthMm <= 0) {
+                    return $empty + ['reason' => 'Panjang dan lebar potong belum diisi, performance Mesin Potong tidak bisa dihitung.'];
+                }
+
+                $widthOut = $this->parentWidthMm($data, $workOrder);
+
+                if ($widthOut === null) {
+                    return $empty + ['reason' => 'Lebar papan induk (W_out) belum tersedia — pilih SPK yang punya snapshot kalkulasi atau isi lebar papan induk.'];
+                }
+
+                $plan = HoneycombCalculatorService::cuttingPlan($widthOut, $lengthMm, $widthMm, $thicknessMm, $sim);
+                $handling = (float) ($sim['pot_handling'] ?? 1.25);
+                $minutesPerBoard = $plan['distance_per_board_m'] / max(0.1, $plan['speed']) + $handling;
+                $rate = $plan['yield'] / max(0.01, $minutesPerBoard);
+
+                return [
+                    'rate' => $rate,
+                    'unit' => 'pcs/menit',
+                    'basis' => 'qty',
+                    'note' => $plan['yield'].' pcs/papan ÷ ('
+                        .number_format($plan['distance_per_board_m'], 2, ',', '.').' m ÷ '
+                        .number_format($plan['speed'], 1, ',', '.').' m/menit + handling '
+                        .number_format($handling, 2, ',', '.').' menit) = '
+                        .number_format($rate, 2, ',', '.').' pcs/menit (papan induk '
+                        .number_format($widthOut, 0, ',', '.').' mm)',
+                    'reason' => null,
+                ];
+
             case 'CNC':
-                return $empty + ['reason' => 'Kecepatan CNC (m/menit lintasan) belum terkonversi ke pcs.'];
+                $lengthMm = (float) ($data['length_mm'] ?? 0);
+                $widthMm = (float) ($data['width_mm'] ?? 0);
+                $speed ??= (float) ($sim['cnc_speed_base'] ?? 0);
+
+                if ($lengthMm <= 0 || $widthMm <= 0) {
+                    return $empty + ['reason' => 'Panjang dan lebar CNC belum diisi, performance CNC tidak bisa dihitung.'];
+                }
+
+                if ($speed <= 0) {
+                    return $empty + ['reason' => 'Kecepatan standar CNC belum diisi.'];
+                }
+
+                $factor = (float) ($sim['cnc_path_factor'] ?? 1.15);
+                $pathM = (2 * ($lengthMm + $widthMm) / 1000) * $factor;
+                $rate = $speed / max(0.01, $pathM);
+
+                return [
+                    'rate' => $rate,
+                    'unit' => 'pcs/menit',
+                    'basis' => 'qty',
+                    'note' => number_format($speed, 1, ',', '.').' m/menit ÷ lintasan '
+                        .number_format($pathM, 2, ',', '.').' m/pcs = '
+                        .number_format($rate, 2, ',', '.').' pcs/menit',
+                    'reason' => null,
+                ];
+
             case 'ANGLEBOARD':
-                return $empty + ['reason' => 'Kecepatan Mesin Siku (m/menit umpan) belum terkonversi ke pcs.'];
+                $lengthMm = (float) ($data['length_mm'] ?? 0);
+                $thicknessMm = (float) ($data['actual_thickness_mm'] ?? 0);
+
+                if ($lengthMm <= 0) {
+                    return $empty + ['reason' => 'Panjang siku belum diisi, performance Mesin Siku tidak bisa dihitung.'];
+                }
+
+                $speed = $this->sikuSpeed($lengthMm, $thicknessMm, $sim);
+                $lengthM = $lengthMm / 1000;
+                $rate = $speed / $lengthM;
+
+                return [
+                    'rate' => $rate,
+                    'unit' => 'pcs/menit',
+                    'basis' => 'qty',
+                    'note' => 'speed siku '.number_format($lengthMm, 0, ',', '.').' mm = '
+                        .number_format($speed, 1, ',', '.').' m/menit ÷ '
+                        .number_format($lengthM, 2, ',', '.').' m/pcs = '
+                        .number_format($rate, 2, ',', '.').' pcs/menit',
+                    'reason' => null,
+                ];
+
             case 'SLITTING':
-                return $empty + ['reason' => 'Kecepatan Slitting (m/menit) belum terkonversi ke roll hasil.'];
+                $speed ??= (float) ($sim['slit_speed_base'] ?? 0);
+                $gsm = (float) ($data['slit_gsm'] ?? 0);
+
+                if ($speed <= 0) {
+                    return $empty + ['reason' => 'Kecepatan standar Slitting belum diisi.'];
+                }
+
+                if ($gsm <= 0) {
+                    return $empty + ['reason' => 'Gramatur kertas slit belum diisi, panjang roll hasil tidak bisa dihitung.'];
+                }
+
+                $rolls = 0.0;
+                $totalLengthM = 0.0;
+
+                foreach ((array) ($data['slitting_cuts'] ?? []) as $cut) {
+                    if (! is_array($cut)) {
+                        continue;
+                    }
+
+                    $widthMm = (float) ($cut['width_mm'] ?? 0);
+                    $qty = (float) ($cut['qty_roll'] ?? 0);
+                    $weight = (float) ($cut['weight_kg'] ?? 0);
+
+                    if ($widthMm <= 0 || $qty <= 0) {
+                        continue;
+                    }
+
+                    $totalLengthM += $this->rollLengthM($widthMm, $gsm, $weight, $qty, $sim) * $qty;
+                    $rolls += $qty;
+                }
+
+                if ($rolls <= 0) {
+                    $widthMm = (float) ($data['slit_width_mm'] ?? 0);
+
+                    if ($widthMm <= 0) {
+                        return $empty + ['reason' => 'Lebar hasil slit belum diisi, performance Slitting tidak bisa dihitung.'];
+                    }
+
+                    $rolls = 1.0;
+                    $totalLengthM = $this->rollLengthM($widthMm, $gsm, 0, 1, $sim);
+                }
+
+                $avgLengthM = $totalLengthM / $rolls;
+
+                if ($avgLengthM <= 0) {
+                    return $empty + ['reason' => 'Panjang roll hasil slit tidak bisa dihitung dari lebar dan gramatur.'];
+                }
+
+                $rate = $speed / $avgLengthM;
+
+                return [
+                    'rate' => $rate,
+                    'unit' => 'roll/menit',
+                    'basis' => 'qty',
+                    'note' => 'panjang roll rata-rata '.number_format($avgLengthM, 0, ',', '.').' m; '
+                        .number_format($speed, 1, ',', '.').' m/menit ÷ '
+                        .number_format($avgLengthM, 0, ',', '.').' m/roll = '
+                        .number_format($rate, 3, ',', '.').' roll/menit',
+                    'reason' => null,
+                ];
             default:
                 return $empty + ['reason' => 'Jenis mesin tidak dikenali, performance tidak dihitung.'];
         }
+    }
+
+    /** Speed Mesin Siku (m/menit) dari panjang & tebal, sesuai sheet 7 workbook PPIC. */
+    protected function sikuSpeed(float $lengthMm, float $thicknessMm, array $sim): float
+    {
+        $min = (float) ($sim['siku_speed_min'] ?? 5);
+        $max = (float) ($sim['siku_speed_max'] ?? 17);
+        $lengthMin = (float) ($sim['siku_length_min_mm'] ?? 500);
+        $lengthMax = (float) ($sim['siku_length_max_mm'] ?? 2000);
+        $thicknessRef = (float) ($sim['siku_thickness_ref_mm'] ?? 4.5);
+
+        $raw = $min
+            + (($lengthMm - $lengthMin) / max(1.0, $lengthMax - $lengthMin)) * ($max - $min)
+            - max(0, $thicknessMm - $thicknessRef) * 0.5;
+
+        return round(max($min, min($max, $raw)), 1);
+    }
+
+    /** Lebar papan induk (W_out) mesin Potong: dari laporan, lalu snapshot SPK. */
+    protected function parentWidthMm(array $data, ?WorkOrder $workOrder): ?float
+    {
+        $fromLog = (float) ($data['parent_width_mm'] ?? 0);
+
+        if ($fromLog > 0) {
+            return $fromLog;
+        }
+
+        $snapshot = (array) ($workOrder?->calc_snapshot ?? []);
+        $fromSnapshot = (float) ($snapshot['geometry']['width_out_mm'] ?? 0);
+
+        return $fromSnapshot > 0 ? $fromSnapshot : null;
+    }
+
+    /** Panjang (m) satu roll hasil slit dari berat, lebar, dan gramatur. */
+    protected function rollLengthM(float $widthMm, float $gsm, float $weightKg, float $qty, array $sim): float
+    {
+        $perRollKg = $weightKg > 0 && $qty > 0
+            ? $weightKg / $qty
+            : (float) ($sim['slit_roll_weight_kg'] ?? 25);
+        $gramPerM = ($widthMm / 1000) * $gsm;
+
+        return $gramPerM > 0 ? $perRollKg / ($gramPerM / 1000) : 0.0;
     }
 
     /** Lini produksi laporan: dari relasi SPK, lalu nama mesin, lalu jenis proses. */
@@ -358,8 +545,41 @@ class OeeService
             return null;
         }
 
-        return ProductionLine::query()->where('name', $log->machine_name)->first()
-            ?? ProductionLine::query()->where('process_type', $this->processTypeFromName((string) $log->machine_name))->first();
+        $named = ProductionLine::query()->where('name', $log->machine_name)->first();
+
+        if ($named) {
+            return $named;
+        }
+
+        $process = $this->processTypeFromName((string) $log->machine_name);
+
+        if (! $process) {
+            return null;
+        }
+
+        $candidates = ProductionLine::query()->where('process_type', $process)->get();
+        $digits = $this->nameDigits((string) $log->machine_name);
+
+        // "Mesin Laminating Lini 1" harus memakai lini 1, bukan lini pertama yang ditemukan.
+        if ($digits !== '') {
+            $matched = $candidates->first(fn (ProductionLine $row) => $this->nameDigits((string) $row->name) === $digits);
+
+            if ($matched) {
+                return $matched;
+            }
+        }
+
+        return $candidates->first();
+    }
+
+    /** Kumpulan angka pada nama mesin, dipakai mencocokkan nama laporan dengan master lini. */
+    protected function nameDigits(string $name): string
+    {
+        preg_match_all('/\d+/', $name, $matches);
+        $digits = array_values(array_unique($matches[0]));
+        sort($digits);
+
+        return implode(',', $digits);
     }
 
     protected function processType(ProductionLog $log, ?ProductionLine $line): ?string

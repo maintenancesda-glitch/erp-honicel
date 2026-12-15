@@ -2,6 +2,12 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Widgets\FgStockLevelWidget;
+use App\Filament\Widgets\MaterialStockLevelWidget;
+use App\Filament\Widgets\OeeGaugeWidget;
+use App\Filament\Widgets\OpenPoSummaryWidget;
+use App\Filament\Widgets\PocustomerStatusSummary;
+use App\Filament\Widgets\StockAlertWidget;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -11,22 +17,35 @@ use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets;
-use App\Filament\Widgets\FgStockLevelWidget;
-use App\Filament\Widgets\MaterialStockLevelWidget;
-use App\Filament\Widgets\OeeGaugeWidget;
-use App\Filament\Widgets\OpenPoSummaryWidget;
-use App\Filament\Widgets\PocustomerStatusSummary;
-use App\Filament\Widgets\StockAlertWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Vite;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    /**
+     * Kelas warna laporan (emerald/red/amber/sky/violet) tidak ada di CSS
+     * bawaan Filament 3, jadi dimuat dari stylesheet tema tersendiri.
+     * Dipasang setelah CSS Filament agar tidak tertimpa.
+     */
+    protected function reportThemeLink(): string
+    {
+        try {
+            $href = Vite::asset('resources/css/report-theme.css');
+        } catch (\Throwable) {
+            return '';
+        }
+
+        return '<link href="'.e($href).'" rel="stylesheet" />';
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel
@@ -40,6 +59,10 @@ class AdminPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::hex('#0b86c2'),
             ])
+            ->renderHook(
+                PanelsRenderHook::STYLES_AFTER,
+                fn (): HtmlString => new HtmlString($this->reportThemeLink()),
+            )
             ->plugin(FilamentShieldPlugin::make())
             ->navigationGroups([
                 'Master Data',

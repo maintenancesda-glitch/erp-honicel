@@ -15,10 +15,10 @@ class OeeServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new OeeService();
+        $this->service = new OeeService;
     }
 
-    private function log(array $attributes, string $process = 'ECK', float $speed = 400): ProductionLog
+    private function log(array $attributes, string $process = 'ECK', float $speed = 400, array $snapshot = []): ProductionLog
     {
         $line = new ProductionLine([
             'name' => 'Lini Uji',
@@ -26,7 +26,8 @@ class OeeServiceTest extends TestCase
             'speed_avg' => $speed,
         ]);
 
-        $workOrder = new WorkOrder();
+        $workOrder = new WorkOrder;
+        $workOrder->calc_snapshot = $snapshot;
         $workOrder->setRelation('productionLine', $line);
 
         $log = new ProductionLog(array_merge([
@@ -113,16 +114,97 @@ class OeeServiceTest extends TestCase
         $this->assertEqualsWithDelta(1050 / 1750, $result['performance'], 0.0001);
     }
 
-    public function test_mesin_tanpa_konversi_satuan_tidak_memiliki_oee(): void
+    public function test_potong_memakai_yield_papan_induk_dari_snapshot_spk(): void
+    {
+        $result = $this->service->evaluate($this->log([
+            'run_minutes' => 300,
+            'good_qty' => 4000,
+            'machine_data' => [
+                'cut_length_mm' => 1000,
+                'cut_width_mm' => 200,
+                'cut_thickness_mm' => 20,
+            ],
+        ], 'CUTTING', 15, ['geometry' => ['width_out_mm' => 2440]]));
+
+        // Papan 2440 mm: 24 pcs/papan, 6,44 m lintasan, speed 11,8 m/menit,
+        // handling 1,25 menit -> 13,36 pcs/menit.
+        $this->assertEqualsWithDelta(13.3646, $result['ideal_rate'], 0.001);
+        $this->assertEqualsWithDelta(4000 / (13.3646 * 300), $result['performance'], 0.001);
+        $this->assertStringContainsString('24 pcs/papan', implode(' ', $result['notes']));
+    }
+
+    public function test_potong_tanpa_lebar_papan_induk_tidak_memiliki_oee(): void
     {
         $result = $this->service->evaluate($this->log([
             'run_minutes' => 200,
             'good_qty' => 400,
+            'machine_data' => [
+                'cut_length_mm' => 1000,
+                'cut_width_mm' => 200,
+                'cut_thickness_mm' => 20,
+            ],
         ], 'CUTTING', 15));
 
         $this->assertNull($result['performance']);
         $this->assertNull($result['oee']);
-        $this->assertStringContainsString('belum terkonversi', implode(' ', $result['notes']));
+        $this->assertStringContainsString('papan induk', implode(' ', $result['notes']));
+    }
+
+    public function test_siku_mengubah_speed_umpan_menjadi_pcs_per_menit(): void
+    {
+        $result = $this->service->evaluate($this->log([
+            'run_minutes' => 200,
+            'good_qty' => 1760,
+            'machine_data' => ['length_mm' => 1000, 'actual_thickness_mm' => 5],
+        ], 'ANGLEBOARD', 11));
+
+        // 1000 mm, tebal 5 mm -> speed 8,8 m/menit -> 8,8 pcs/menit (1 m/pcs).
+        $this->assertEqualsWithDelta(8.8, $result['ideal_rate'], 0.0001);
+        $this->assertEqualsWithDelta(1.0, $result['performance'], 0.0001);
+        $this->assertStringContainsString('8,8 m/menit', implode(' ', $result['notes']));
+    }
+
+    public function test_cnc_memakai_keliling_lintasan_per_pcs(): void
+    {
+        $result = $this->service->evaluate($this->log([
+            'run_minutes' => 100,
+            'good_qty' => 65,
+            'machine_data' => ['length_mm' => 1200, 'width_mm' => 800],
+        ], 'CNC', 6));
+
+        // Keliling 4 m x faktor 1,15 = 4,6 m/pcs; 6 m/menit -> 1,30 pcs/menit.
+        $this->assertEqualsWithDelta(6 / 4.6, $result['ideal_rate'], 0.0001);
+        $this->assertEqualsWithDelta(65 / (6 / 4.6 * 100), $result['performance'], 0.0001);
+    }
+
+    public function test_slitting_memakai_panjang_roll_hasil_slit(): void
+    {
+        $result = $this->service->evaluate($this->log([
+            'run_minutes' => 200,
+            'good_qty' => 5,
+            'machine_data' => [
+                'slit_gsm' => 400,
+                'slitting_cuts' => [
+                    ['width_mm' => 120, 'qty_roll' => 1, 'weight_kg' => 24],
+                ],
+            ],
+        ], 'SLITTING', 25));
+
+        // 24 kg / (0,12 m x 400 gsm) = 500 m per roll; 25 m/menit -> 0,05 roll/menit.
+        $this->assertEqualsWithDelta(0.05, $result['ideal_rate'], 0.0001);
+        $this->assertEqualsWithDelta(0.5, $result['performance'], 0.0001);
+    }
+
+    public function test_slitting_tanpa_gramatur_tidak_memiliki_oee(): void
+    {
+        $result = $this->service->evaluate($this->log([
+            'run_minutes' => 200,
+            'good_qty' => 5,
+            'machine_data' => ['slitting_cuts' => [['width_mm' => 120, 'qty_roll' => 1, 'weight_kg' => 24]]],
+        ], 'SLITTING', 25));
+
+        $this->assertNull($result['performance']);
+        $this->assertStringContainsString('Gramatur', implode(' ', $result['notes']));
     }
 
     public function test_ringkasan_per_mesin_menjumlahkan_waktu_dan_hasil(): void

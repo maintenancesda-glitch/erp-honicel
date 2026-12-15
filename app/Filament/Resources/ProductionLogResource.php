@@ -70,9 +70,33 @@ class ProductionLogResource extends Resource
                     ->helperText('Waktu mesin benar-benar berjalan pada shift ini. Kosongkan bila tidak dicatat — OEE memakai 480 menit − downtime.'),
                 Forms\Components\Select::make('downtime_category')->label('Kategori Kendala')
                     ->options(ProductionLog::DOWNTIME_CATEGORIES)
-                    ->required(fn (Get $get) => (int) $get('downtime_minutes') > 0)
-                    ->helperText('Wajib dipilih bila downtime lebih dari 0 menit, supaya penyebab berhentinya mesin bisa dianalisis.'),
+                    ->required(fn (Get $get) => (int) $get('downtime_minutes') > 0 && empty($get('downtimeEvents')))
+                    ->helperText('Wajib dipilih bila downtime lebih dari 0 menit, kecuali rincian kejadian di bawah sudah diisi.'),
             ]),
+            Forms\Components\Section::make('Rincian Kejadian Downtime (opsional)')
+                ->description('Isi bila mesin berhenti lebih dari sekali dalam satu shift. Total menit dan kategori utama di atas dihitung otomatis dari kejadian dengan menit terbesar. Bila bagian ini dikosongkan, isian tunggal di atas tetap dipakai.')
+                ->collapsed()
+                ->schema([
+                    Forms\Components\Repeater::make('downtimeEvents')
+                        ->relationship()
+                        ->label('Kejadian')
+                        ->addActionLabel('Tambah Kejadian Downtime')
+                        ->defaultItems(0)
+                        ->columns(5)
+                        ->schema([
+                            Forms\Components\TimePicker::make('started_at')->label('Jam Mulai')->seconds(false),
+                            Forms\Components\TextInput::make('minutes')->label('Menit')->numeric()->minValue(0)->required(),
+                            Forms\Components\Select::make('category')->label('Kategori')
+                                ->options(ProductionLog::DOWNTIME_CATEGORIES)
+                                ->required(),
+                            Forms\Components\Select::make('machine_part_id')->label('Part Mesin')
+                                ->relationship('machinePart', 'name')
+                                ->searchable()->preload()
+                                ->helperText('Daftar part ada di Master Data → Part Mesin.'),
+                            Forms\Components\TextInput::make('cause_detail')->label('Keterangan'),
+                        ])
+                        ->columnSpanFull(),
+                ]),
             Forms\Components\Placeholder::make('spk_summary')
                 ->label('Informasi SPK Terpilih')
                 ->columnSpanFull()

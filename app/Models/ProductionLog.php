@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Services\BatchNumberService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 class ProductionLog extends Model
 {
@@ -85,15 +87,42 @@ class ProductionLog extends Model
         });
     }
 
-    public function getActivitylogOptions(): \Spatie\Activitylog\Support\LogOptions
+    public function getActivitylogOptions(): LogOptions
     {
-        return \Spatie\Activitylog\Support\LogOptions::defaults()
+        return LogOptions::defaults()
             ->logFillable()->logOnlyDirty()->useLogName('produksi');
     }
 
     public function workOrder(): BelongsTo
     {
         return $this->belongsTo(WorkOrder::class);
+    }
+
+    /** Rincian kejadian downtime pada shift ini (opsional, pengganti isian tunggal). */
+    public function downtimeEvents(): HasMany
+    {
+        return $this->hasMany(ProductionDowntimeEvent::class);
+    }
+
+    /**
+     * Samakan kolom downtime tunggal dengan rincian kejadian bila ada.
+     * Kategori utama diambil dari kejadian dengan menit terbesar agar halaman
+     * lama (OEE, utilitas, matriks downtime) tetap membaca satu nilai.
+     */
+    public function syncDowntimeFromEvents(): void
+    {
+        $events = $this->downtimeEvents()->get();
+
+        if ($events->isEmpty()) {
+            return;
+        }
+
+        $top = $events->sortByDesc('minutes')->first();
+
+        $this->updateQuietly([
+            'downtime_minutes' => (int) $events->sum('minutes'),
+            'downtime_category' => $top?->category ?: $this->downtime_category,
+        ]);
     }
 
     public function totalWasteKg(): float

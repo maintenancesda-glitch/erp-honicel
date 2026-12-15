@@ -1,0 +1,22 @@
+/*
+ * Tema tambahan untuk halaman laporan di panel Filament.
+ *
+ * Filament 3 memakai Tailwind CSS v3, jadi CSS bawaannya hanya berisi kelas
+ * yang dipakai komponen Filament sendiri. Kelas warna seperti bg-emerald-50
+ * atau text-red-600 tidak ikut ter-compile dan kartu laporan tampil tanpa warna.
+ *
+ * File ini di-compile terpisah dengan Tailwind CSS v4 dan hanya memuat
+ * variabel tema + utility (tanpa preflight) supaya tidak mengubah gaya dasar
+ * panel. Hasilnya dimuat setelah CSS Filament.
+ */
+
+@layer theme, base, components, utilities;
+
+/* Filament memakai darkMode: 'class', bukan prefers-color-scheme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@source '../views/filament/**/*.blade.php';
+@source '../views/filament/**/*.php';

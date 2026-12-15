@@ -16,7 +16,7 @@ class RolePermissionSeeder extends Seeder
     {
         $viewPermissions = collect([
             'core_cell_factor', 'customer', 'customer_purchase_order', 'delivery_order', 'goods_receipt',
-            'invoice', 'machine', 'material', 'product', 'production_line', 'production_log', 'purchase_order',
+            'invoice', 'machine', 'machine_part', 'material', 'product', 'production_line', 'production_log', 'purchase_order',
             'quotation', 'sales_order', 'stock_movement', 'supplier', 'supplier_delivery_memo', 'unit', 'work_order',
         ])->flatMap(fn (string $resource) => ["view_any_{$resource}", "view_{$resource}"])->all();
 

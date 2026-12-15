@@ -60,12 +60,25 @@ return [
         'lam_eff' => 80, 'lam_hours_day' => 16, 'lam_sdm' => 4,
         'pot_speed_base' => 15, 'pot_handling' => 1.25, 'pot_machines' => 4,
         'pot_eff' => 80, 'pot_hours_day' => 8, 'pot_sdm' => 2,
+        // Geometri papan induk & pisau (sheet 5 workbook PPIC).
+        'pot_max_knives' => 9,
+        'pot_min_board_length_mm' => 1200, 'pot_max_board_length_mm' => 3600,
+        'pot_target_board_length_mm' => 2440,
         'cnc_speed_base' => 6, 'cnc_lines' => 2, 'cnc_eff' => 80, 'cnc_hours_day' => 8, 'cnc_sdm' => 2,
+        // Faktor keliling lintasan CNC (potong + naik/turun pisau & perpindahan).
+        'cnc_path_factor' => 1.15,
         'asm_time_per_set' => 4.5, 'asm_lines' => 2, 'asm_eff' => 80, 'asm_hours_day' => 8, 'asm_sdm' => 3,
         'siku_speed_min' => 5, 'siku_speed_max' => 17, 'siku_lines' => 1,
         'siku_eff' => 80, 'siku_hours_day' => 8, 'siku_sdm' => 3,
+        // Referensi rumus speed siku (sheet 7): panjang 500-2000 mm, tebal 4,5 mm.
+        'siku_length_min_mm' => 500, 'siku_length_max_mm' => 2000, 'siku_thickness_ref_mm' => 4.5,
         'slit_speed_base' => 25, 'slit_lines' => 1, 'slit_eff' => 85, 'slit_hours_day' => 8, 'slit_sdm' => 2,
+        // Berat standar satu roll hasil slit, dipakai bila operator tidak menimbang roll.
+        'slit_roll_weight_kg' => 25,
         'press_kg_per_hr' => 350, 'press_lines' => 2, 'press_eff' => 85, 'press_hours_day' => 8, 'press_sdm' => 2,
+        // Paper core (selongsong inti roll) tidak bisa dipress ball; diperkirakan
+        // dari berat kertas yang dipakai Mesin ECK, Laminating, dan Slitting.
+        'paper_core_pct' => 1.2,
     ],
 
     // Asumsi biaya default (dapat diubah di form / master).

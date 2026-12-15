@@ -546,6 +546,67 @@ class HoneycombCalculatorService
         };
     }
 
+    /**
+     * Rencana potong satu papan induk: kolom, baris, pisau, pass, dan jarak
+     * lintasan. Dipakai kalkulator HPP dan perhitungan OEE mesin Potong agar
+     * keduanya memakai angka yang sama (sheet 5 workbook PPIC).
+     *
+     * @return array{master_board_length_mm: float, across_mm: float, along_mm: float, cols_across: int, rows_along: int, yield: int, knives: int, pass_across: int, pass_along: int, passes: int, distance_per_board_m: float, speed: float}
+     */
+    public static function cuttingPlan(
+        float $widthOutMm, float $pieceLengthMm, float $pieceWidthMm, float $thicknessMm, array $sim
+    ): array {
+        $widthOutMm = max(1.0, $widthOutMm);
+        $pieceLength = max(1.0, $pieceLengthMm);
+        $pieceWidth = max(1.0, $pieceWidthMm);
+
+        $lanesW = (int) floor($widthOutMm / $pieceWidth);
+        $lanesL = (int) floor($widthOutMm / $pieceLength);
+        $orientationNormal = ($lanesW * $pieceWidth) >= ($lanesL * $pieceLength);
+        $across = $orientationNormal ? $pieceWidth : $pieceLength;
+        $along = $orientationNormal ? $pieceLength : $pieceWidth;
+        $colsAcross = max(1, (int) floor($widthOutMm / $across));
+
+        $minLam = (float) ($sim['pot_min_board_length_mm'] ?? 1200);
+        $maxLam = (float) ($sim['pot_max_board_length_mm'] ?? 3600);
+        $targetLam = (float) ($sim['pot_target_board_length_mm'] ?? 2440);
+        $rowsTarget = max((int) ceil($minLam / $along), (int) round($targetLam / $along));
+        $rowsAlong = max(1, min((int) floor($maxLam / $along), $rowsTarget));
+
+        $masterBoardLength = $rowsAlong * $along;
+        $yield = max(1, $colsAcross * $rowsAlong);
+
+        $cutsAcross = max(0, $colsAcross - 1);
+        $cutsAlong = max(0, $rowsAlong - 1);
+        $maxKnives = (int) ($sim['pot_max_knives'] ?? 9);
+        $knives = (int) min($maxKnives, max(1, max($cutsAcross, $cutsAlong)));
+        $passAcross = $cutsAcross > 0 ? (int) ceil($cutsAcross / $knives) : 0;
+        $passAlong = $cutsAlong > 0 ? (int) ceil($cutsAlong / $knives) : 0;
+        $passes = max(1, $passAcross + $passAlong);
+
+        $distancePerBoard = ($passAcross * ($masterBoardLength / 1000))
+            + ($passAlong * ($widthOutMm / 1000));
+
+        $speed = round(max(6, min(25,
+            (float) ($sim['pot_speed_base'] ?? 15) - ($knives - 1) * 0.4 - max(0, $thicknessMm - 20) * 0.15
+        )), 1);
+
+        return [
+            'master_board_length_mm' => (float) $masterBoardLength,
+            'across_mm' => (float) $across,
+            'along_mm' => (float) $along,
+            'cols_across' => $colsAcross,
+            'rows_along' => $rowsAlong,
+            'yield' => $yield,
+            'knives' => $knives,
+            'pass_across' => $passAcross,
+            'pass_along' => $passAlong,
+            'passes' => $passes,
+            'distance_per_board_m' => (float) $distancePerBoard,
+            'speed' => (float) $speed,
+        ];
+    }
+
     private function nestedCutting(
         string $type, float $targetAreaM2, float $quantity, float $componentPerSet,
         float $lengthMm, float $widthMm, float $thicknessMm, float $widthOutMm,
@@ -558,38 +619,20 @@ class HoneycombCalculatorService
         $pieceWidth = $widthMm;
         $wasteRate = $wasteRate ?: 0.10;
 
-        $lanesW = (int) floor($widthOutMm / $pieceWidth);
-        $lanesL = (int) floor($widthOutMm / $pieceLength);
-        $orientationNormal = ($lanesW * $pieceWidth) >= ($lanesL * $pieceLength);
-        $across = $orientationNormal ? $pieceWidth : $pieceLength;
-        $along = $orientationNormal ? $pieceLength : $pieceWidth;
-        $colsAcross = max(1, (int) floor($widthOutMm / max(1, $across)));
+        $plan = self::cuttingPlan($widthOutMm, $pieceLength, $pieceWidth, $thicknessMm, $sim);
 
-        $minLam = 1200;
-        $maxLam = 3600;
-        $targetLam = 2440;
-        $rowsTarget = max((int) ceil($minLam / $along), (int) round($targetLam / $along));
-        $rowsAlong = max(1, min((int) floor($maxLam / max(1, $along)), $rowsTarget));
-
-        $masterBoardLength = $rowsAlong * $along;
-        $yield = max(1, $colsAcross * $rowsAlong);
+        $masterBoardLength = $plan['master_board_length_mm'];
+        $colsAcross = $plan['cols_across'];
+        $rowsAlong = $plan['rows_along'];
+        $across = $plan['across_mm'];
+        $along = $plan['along_mm'];
+        $yield = $plan['yield'];
+        $knives = $plan['knives'];
+        $passes = $plan['passes'];
         $masterBoardsNeeded = (int) ceil(($qtyCut / $yield) * (1 + $wasteRate));
 
-        $cutsAcross = max(0, $colsAcross - 1);
-        $cutsAlong = max(0, $rowsAlong - 1);
-        $maxKnives = 9;
-        $knives = (int) min($maxKnives, max(1, max($cutsAcross, $cutsAlong)));
-        $passAcross = $cutsAcross > 0 ? (int) ceil($cutsAcross / $knives) : 0;
-        $passAlong = $cutsAlong > 0 ? (int) ceil($cutsAlong / $knives) : 0;
-        $passes = max(1, $passAcross + $passAlong);
-
-        $distanceM = $masterBoardsNeeded * (
-            ($passAcross * ($masterBoardLength / 1000)) + ($passAlong * ($widthOutMm / 1000))
-        );
-
-        $speed = round(max(6, min(25,
-            (float) $sim['pot_speed_base'] - ($knives - 1) * 0.4 - max(0, $thicknessMm - 20) * 0.15
-        )), 1);
+        $distanceM = $masterBoardsNeeded * $plan['distance_per_board_m'];
+        $speed = $plan['speed'];
         $effectiveCapacity = $speed * ((float) $sim['pot_eff'] / 100);
         $handlingMinutes = $masterBoardsNeeded * (float) $sim['pot_handling'];
         $hoursTotal = (($distanceM / max(0.1, $effectiveCapacity)) + $handlingMinutes) / 60;

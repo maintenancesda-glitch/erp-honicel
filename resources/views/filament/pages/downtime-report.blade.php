@@ -4,8 +4,13 @@
     $longest = $this->longest;
     $byMachine = $this->byMachine;
     $byLine = $this->byLine;
+    $byCategory = $this->byCategory;
     $matrix = $this->matrix;
     $incidents = $this->topIncidents;
+    $pareto = $this->pareto;
+    $paretoMissing = $this->paretoMissing;
+    $parts = $this->parts;
+    $coverage = $this->eventCoverage;
     $num = fn ($value) => number_format((float) $value, 0, ',', '.');
     $dec = fn ($value) => number_format((float) $value, 1, ',', '.');
     $pct = fn ($value) => $value === null ? 'n/a' : number_format($value * 100, 1, ',', '.').'%';
@@ -58,11 +63,19 @@
                 </label>
             </div>
 
-            <div class="mt-3 flex flex-wrap items-start gap-4 border-t border-gray-100 pt-3 dark:border-gray-800">
+            <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-3 dark:border-gray-800">
                 <p class="text-sm font-semibold text-gray-800 dark:text-gray-200">
                     Periode: {{ $this->periodLabel }}
                 </p>
-                <p class="text-xs text-gray-500 dark:text-gray-400 sm:ml-auto">
+                <div class="flex gap-2 sm:ml-auto">
+                    <x-filament::button wire:click="exportExcel" size="sm" color="gray" icon="heroicon-o-arrow-down-tray">
+                        Excel
+                    </x-filament::button>
+                    <x-filament::button wire:click="exportPdf" size="sm" color="gray" icon="heroicon-o-document-arrow-down">
+                        PDF
+                    </x-filament::button>
+                </div>
+                <p class="w-full text-xs text-gray-500 dark:text-gray-400">
                     Sumber: kategori kendala &amp; menit downtime pada laporan produksi berstatus <strong>Diposting</strong>.
                 </p>
             </div>
@@ -92,6 +105,46 @@
                 </div>
             </div>
         </div>
+
+        @if ($byCategory !== [])
+            @php
+                $colors = ['#0ea5e9', '#f59e0b', '#ef4444', '#10b981', '#8b5cf6', '#64748b', '#ec4899', '#14b8a6'];
+                $segments = [];
+                $cursor = 0.0;
+                foreach ($byCategory as $index => $row) {
+                    $share = (float) ($row['share'] ?? 0);
+                    if ($share <= 0) {
+                        continue;
+                    }
+                    $from = $cursor * 100;
+                    $cursor += $share;
+                    $segments[] = $colors[$index % count($colors)].' '.round($from, 2).'% '.round($cursor * 100, 2).'%';
+                }
+                $gradient = $segments !== [] ? 'conic-gradient('.implode(', ', $segments).')' : null;
+            @endphp
+
+            <x-filament::section heading="Proporsi Downtime per Kategori">
+                <div class="flex flex-col items-center gap-6 sm:flex-row">
+                    <div class="relative h-44 w-44 shrink-0 rounded-full {{ $gradient === null ? 'bg-gray-200 dark:bg-gray-700' : '' }}"
+                         style="{{ $gradient !== null ? 'background: '.$gradient : '' }}">
+                        <div class="absolute inset-4 flex flex-col items-center justify-center rounded-full bg-white dark:bg-gray-900">
+                            <span class="font-mono text-lg font-bold text-gray-900 dark:text-white">{{ $num($stats['minutes']) }}</span>
+                            <span class="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400">menit</span>
+                        </div>
+                    </div>
+                    <ul class="w-full space-y-2 text-sm">
+                        @foreach ($byCategory as $index => $row)
+                            <li class="flex items-center gap-2">
+                                <span class="inline-block h-3 w-3 shrink-0 rounded-sm" style="background: {{ $colors[$index % count($colors)] }}"></span>
+                                <span class="flex-1 text-gray-700 dark:text-gray-200">{{ $row['label'] }}</span>
+                                <span class="font-mono text-gray-600 dark:text-gray-300">{{ $num($row['minutes']) }} mnt</span>
+                                <span class="w-14 text-right font-mono text-gray-500 dark:text-gray-400">{{ $pct($row['share']) }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </x-filament::section>
+        @endif
 
         @if ($frequent === [])
             <x-filament::section>
@@ -242,6 +295,100 @@
                 </x-filament::section>
             </div>
 
+            <x-filament::section heading="Part Mesin Paling Sering Bermasalah"
+                                 description="Dihitung dari rincian kejadian downtime (jam, kategori, part mesin) yang diisi di Laporan Produksi. Laporan yang belum dirinci tidak masuk ranking ini.">
+                @if ($parts === [])
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                        Belum ada kejadian downtime yang menyebut part mesin. Isi bagian
+                        <strong>Rincian Kejadian Downtime</strong> di Laporan Produksi, lalu pilih part dari master
+                        <strong>Master Data → Part Mesin</strong>.
+                        @if ($coverage['logs_with_downtime'] > 0)
+                                Saat ini {{ $num($coverage['logs_with_downtime']) }} laporan shift masih memakai isian tunggal.
+                        @endif
+                    </p>
+                @else
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[640px] text-left text-sm">
+                            <thead>
+                                <tr class="border-b border-gray-200 text-[11px] uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                                    <th class="px-2 py-2 font-semibold">Part Mesin</th>
+                                    <th class="px-2 py-2 font-semibold">Mesin</th>
+                                    <th class="px-2 py-2 text-right font-semibold whitespace-nowrap">Frekuensi</th>
+                                    <th class="px-2 py-2 text-right font-semibold whitespace-nowrap">Total (mnt)</th>
+                                    <th class="px-2 py-2 font-semibold whitespace-nowrap">Porsi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                                @foreach ($parts as $row)
+                                    <tr class="align-top hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                                        <td class="px-2 py-2 font-medium text-rose-700 dark:text-rose-300">{{ $row['part'] }}</td>
+                                        <td class="px-2 py-2 whitespace-nowrap">{{ $row['machine'] }}</td>
+                                        <td class="px-2 py-2 text-right font-mono font-bold">{{ $num($row['count']) }}×</td>
+                                        <td class="px-2 py-2 text-right font-mono">{{ $num($row['minutes']) }}</td>
+                                        <td class="px-2 py-2 font-mono">{{ $pct($row['share']) }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+                        Rincian: {{ $num($coverage['detailed_incidents']) }} kejadian dari {{ $num($coverage['detail_logs']) }} laporan.
+                        @if ($coverage['logs_without_detail'] > 0)
+                            {{ $num($coverage['logs_without_detail']) }} laporan shift masih memakai isian tunggal (kategori utama saja).
+                        @endif
+                    </p>
+                @endif
+            </x-filament::section>
+
+            <x-filament::section heading="Pareto Kendala per Catatan Operator"
+                                 description="Dikelompokkan dari teks catatan yang sama pada mesin yang sama. Dipakai sebelum master part mesin tersedia.">
+                @if ($pareto === [])
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                        Belum ada downtime yang disertai catatan kendala pada periode ini.
+                    </p>
+                @else
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[900px] text-left text-sm">
+                            <thead>
+                                <tr class="border-b border-gray-200 text-[11px] uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                                    <th class="px-2 py-2 font-semibold">Masalah</th>
+                                    <th class="px-2 py-2 font-semibold">Mesin</th>
+                                    <th class="px-2 py-2 text-right font-semibold whitespace-nowrap">Kejadian</th>
+                                    <th class="px-2 py-2 text-right font-semibold whitespace-nowrap">Total (mnt)</th>
+                                    <th class="px-2 py-2 font-semibold whitespace-nowrap">Porsi</th>
+                                    <th class="px-2 py-2 text-right font-semibold whitespace-nowrap">Kumulatif</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                                @foreach ($pareto as $row)
+                                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                                        <td class="max-w-[380px] px-2 py-2 font-medium text-gray-800 dark:text-gray-200">{{ $row['issue'] }}</td>
+                                        <td class="px-2 py-2 whitespace-nowrap text-gray-600 dark:text-gray-300">{{ $row['machine'] }}</td>
+                                        <td class="px-2 py-2 text-right font-mono">{{ $num($row['count']) }}×</td>
+                                        <td class="px-2 py-2 text-right font-mono font-bold">{{ $num($row['minutes']) }}</td>
+                                        <td class="px-2 py-2 whitespace-nowrap">
+                                            <div class="flex items-center gap-2">
+                                                <div class="h-1.5 w-24 rounded bg-gray-100 dark:bg-gray-800">
+                                                    <div class="h-1.5 rounded bg-sky-500" style="width: {{ round((float) $row['share'] * 100, 1) }}%"></div>
+                                                </div>
+                                                <span class="font-mono text-xs text-gray-600 dark:text-gray-300">{{ $pct($row['share']) }}</span>
+                                            </div>
+                                        </td>
+                                        <td class="px-2 py-2 text-right font-mono text-gray-600 dark:text-gray-300">{{ $pct($row['cumulative']) }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if ($paretoMissing > 0)
+                        <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+                            {{ $num($paretoMissing) }} kejadian downtime tidak punya catatan kendala, sehingga tidak masuk pareto.
+                        </p>
+                    @endif
+                @endif
+            </x-filament::section>
+
             <x-filament::section heading="10 Kejadian Downtime Terlama" description="Catatan kendala ditampilkan apa adanya dari laporan operator.">
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-[1000px] text-left text-sm">
@@ -252,6 +399,7 @@
                                 <th class="px-2 py-2 font-semibold whitespace-nowrap">Mesin</th>
                                 <th class="px-2 py-2 font-semibold whitespace-nowrap">Lini</th>
                                 <th class="px-2 py-2 font-semibold">Penyebab</th>
+                                <th class="px-2 py-2 font-semibold whitespace-nowrap">Part</th>
                                 <th class="px-2 py-2 text-right font-semibold whitespace-nowrap">Menit</th>
                                 <th class="px-2 py-2 font-semibold">Catatan Operator</th>
                             </tr>
@@ -264,6 +412,7 @@
                                     <td class="px-2 py-2 whitespace-nowrap">{{ $row['machine'] ?: '—' }}</td>
                                     <td class="px-2 py-2 whitespace-nowrap">{{ $row['line'] ?: '—' }}</td>
                                     <td class="px-2 py-2">{{ $row['category'] }}</td>
+                                    <td class="px-2 py-2 whitespace-nowrap">{{ $row['part'] ?? '—' }}</td>
                                     <td class="px-2 py-2 text-right font-mono font-bold">{{ $num($row['minutes']) }}</td>
                                     <td class="max-w-[360px] px-2 py-2 text-xs leading-snug text-gray-600 dark:text-gray-300">{{ $row['notes'] ?: '—' }}</td>
                                 </tr>
@@ -273,8 +422,8 @@
                 </div>
 
                 <p class="mt-4 text-xs text-gray-500 dark:text-gray-400">
-                    Satu laporan shift mencatat satu penyebab utama. Bila mesin berhenti beberapa kali dengan sebab berbeda dalam satu shift,
-                    rinciannya belum terpisah — detail part mesin (pisau, belt, pipa) saat ini hanya terbaca dari catatan operator.
+                    Kejadian dihitung per baris: laporan yang sudah diisi <strong>Rincian Kejadian Downtime</strong> memecah satu shift menjadi
+                    beberapa kejadian (jam, menit, kategori, part mesin). Laporan lama yang hanya punya satu penyebab utama tetap dihitung satu kejadian.
                 </p>
             </x-filament::section>
         @endif
