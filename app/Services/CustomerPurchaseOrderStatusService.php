@@ -8,6 +8,7 @@ use App\Models\DeliveryOrderItem;
 use App\Models\Product;
 use App\Models\SalesOrderItem;
 use App\Models\StockMovement;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -58,8 +59,117 @@ class CustomerPurchaseOrderStatusService
                 'stock_status' => $stockStatus,
             ])->saveQuietly();
 
+            $this->syncAutoStatus($purchaseOrder);
+
             return $purchaseOrder->refresh();
         });
+    }
+
+    /**
+     * Status operasional PO dihitung otomatis dari tiga tahap:
+     * kirim (Surat Jalan) -> produksi (SPK) -> material (kebutuhan stok).
+     * Mengikuti semantik evaluatePoAutoStatus() pada prototipe legacy.
+     *
+     * Pengecualian manual: HOLD dan CANCELLED tidak pernah ditimpa.
+     *
+     * @return array{status: string, reason: string}
+     */
+    public function evaluateAutoStatus(CustomerPurchaseOrder $purchaseOrder): array
+    {
+        $purchaseOrder->loadMissing('items');
+
+        $total = $purchaseOrder->totalQuantity();
+        $delivered = $purchaseOrder->deliveredQuantity();
+        $produced = $purchaseOrder->producedQuantity();
+        $unit = $this->unitSuffix($purchaseOrder);
+        $remainingShip = max(0, $total - $delivered);
+
+        if ($total <= 0) {
+            return ['status' => 'PENDING', 'reason' => 'PO belum memiliki item.'];
+        }
+
+        if ($delivered >= $total) {
+            return [
+                'status' => 'SHIPPED',
+                'reason' => 'Terkirim penuh '.$this->formatQty($delivered).$unit.'.',
+            ];
+        }
+
+        if ($produced >= $total) {
+            return [
+                'status' => 'READY',
+                'reason' => 'Produksi selesai ('.$this->formatQty($produced).'/'.$this->formatQty($total).$unit
+                    .') — siap kirim, kurang '.$this->formatQty($remainingShip).$unit.'.',
+            ];
+        }
+
+        if ($produced > 0) {
+            return [
+                'status' => 'ON_PROGRESS',
+                'reason' => 'Sedang diproduksi ('.$this->formatQty($produced).'/'.$this->formatQty($total).$unit
+                    .') — sudah kirim '.$this->formatQty($delivered).', kurang '.$this->formatQty($remainingShip).$unit.'.',
+            ];
+        }
+
+        // Belum ada hasil produksi: PO yang sudah masuk Sales Order dianggap
+        // sedang dikerjakan (antrean SPK), bukan lagi sekadar rencana.
+        if ($purchaseOrder->salesOrders()->exists()) {
+            return [
+                'status' => 'ON_PROGRESS',
+                'reason' => 'Sudah masuk Sales Order — menunggu produksi (kirim '
+                    .$this->formatQty($delivered).'/'.$this->formatQty($total).$unit.').',
+            ];
+        }
+
+        $shortage = (float) $purchaseOrder->items->sum('shortage_qty');
+
+        if ($shortage > 0) {
+            return [
+                'status' => 'NO_MATERIAL',
+                'reason' => 'Belum diproduksi — kurang '.$this->formatQty($shortage).$unit.' (antrean produksi).',
+            ];
+        }
+
+        return [
+            'status' => 'READY',
+            'reason' => 'Belum diproduksi — material siap, tinggal kirim '.$this->formatQty($remainingShip).$unit.'.',
+        ];
+    }
+
+    /**
+     * Tulis hasil evaluateAutoStatus() ke kolom status PO.
+     * Status HOLD/CANCELLED adalah keputusan manual dan tidak ditimpa.
+     */
+    public function syncAutoStatus(CustomerPurchaseOrder $purchaseOrder): CustomerPurchaseOrder
+    {
+        return DB::transaction(function () use ($purchaseOrder) {
+            $purchaseOrder->refresh()->load('items');
+
+            if (in_array($purchaseOrder->status, ['HOLD', 'CANCELLED'], true)) {
+                return $purchaseOrder;
+            }
+
+            $evaluation = $this->evaluateAutoStatus($purchaseOrder);
+
+            if ($purchaseOrder->status !== $evaluation['status']) {
+                $purchaseOrder->forceFill(['status' => $evaluation['status']])->saveQuietly();
+            }
+
+            return $purchaseOrder->refresh();
+        });
+    }
+
+    /** Satuan yang dipakai seluruh item bila seragam, selain itu tanpa satuan. */
+    private function unitSuffix(CustomerPurchaseOrder $purchaseOrder): string
+    {
+        $units = $purchaseOrder->items->pluck('unit')->filter()->unique();
+
+        return $units->count() === 1 ? ' '.$units->first() : '';
+    }
+
+    private function formatQty(float $qty): string
+    {
+        return rtrim(rtrim(number_format($qty, 2, ',', '.'), '0'), ',');
     }
 
     /** Hitung ulang satu item: qty terkirim, status, stok tersedia, kekurangan. */
@@ -125,6 +235,37 @@ class CustomerPurchaseOrderStatusService
     public function productsForItem(CustomerPurchaseOrderItem $item): Collection
     {
         return $this->productsForSpec($item->toArray());
+    }
+
+    /**
+     * Produk wakil untuk item Sales Order saat `product_id` tidak diisi.
+     *
+     * Alur Quotation → Sales Order tidak menempelkan produk master, sehingga
+     * mutasi stok (PRODUCTION_OUTPUT saat produksi, OUT saat kirim) tidak
+     * pernah tercatat. Cocokkan spesifikasi dulu, lalu fallback ke kategori
+     * produk (produk master bersifat generik per kategori).
+     */
+    public function resolveProductFor(SalesOrderItem $item): ?Product
+    {
+        $category = (string) $item->product_category;
+
+        if ($category === '') {
+            return null;
+        }
+
+        $base = fn (): Builder => Product::query()
+            ->where('category', $category)
+            ->where('is_active', true);
+
+        $exact = $base();
+
+        foreach (['length_mm', 'width_mm', 'thickness_mm'] as $column) {
+            if ((float) ($item->{$column} ?? 0) > 0) {
+                $exact->where($column, (float) $item->{$column});
+            }
+        }
+
+        return $exact->first() ?? $base()->orderBy('id')->first();
     }
 
     /** Produk yang cocok dengan spesifikasi item (dari model maupun state form). @return Collection<int, Product> */

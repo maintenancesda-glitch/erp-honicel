@@ -2,17 +2,15 @@
 
 namespace App\Services;
 
+use App\Exceptions\DomainValidationException;
+use App\Exceptions\DuplicateConversionException;
+use App\Exceptions\InvalidStatusException;
 use App\Models\CustomerPurchaseOrder;
 use App\Models\CustomerPurchaseOrderItem;
 use App\Models\Quotation;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
-use App\Exceptions\DuplicateConversionException;
-use App\Exceptions\DomainValidationException;
-use App\Exceptions\InvalidStatusException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use RuntimeException;
 
 class SalesOrderService
 {
@@ -132,7 +130,9 @@ class SalesOrderService
                 ]);
             }
 
-            $customerPurchaseOrder->update(['status' => 'ON_PROGRESS']);
+            // Status operasional dihitung otomatis (produksi & pengiriman);
+            // HOLD/CANCELLED tetap dipertahankan sebagai keputusan manual.
+            app(CustomerPurchaseOrderStatusService::class)->syncAutoStatus($customerPurchaseOrder);
 
             return $order->refresh();
         });

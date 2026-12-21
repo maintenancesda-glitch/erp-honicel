@@ -2,12 +2,11 @@
 
 namespace App\Providers\Filament;
 
-use App\Filament\Widgets\FgStockLevelWidget;
-use App\Filament\Widgets\MaterialStockLevelWidget;
+use App\Filament\Widgets\DashboardStockSummaryWidget;
 use App\Filament\Widgets\OeeGaugeWidget;
 use App\Filament\Widgets\OpenPoSummaryWidget;
 use App\Filament\Widgets\PocustomerStatusSummary;
-use App\Filament\Widgets\StockAlertWidget;
+use App\Filament\Widgets\PoProgressWidget;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -70,6 +69,7 @@ class AdminPanelProvider extends PanelProvider
                 'Perencanaan & Produksi',
                 'Gudang & Logistik',
                 'Pengadaan',
+                'Keuangan',
                 'Pengaturan',
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
@@ -77,12 +77,11 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
                 Widgets\AccountWidget::class,
+                DashboardStockSummaryWidget::class,
                 OeeGaugeWidget::class,
-                MaterialStockLevelWidget::class,
-                OpenPoSummaryWidget::class,
                 PocustomerStatusSummary::class,
-                StockAlertWidget::class,
-                FgStockLevelWidget::class,
+                OpenPoSummaryWidget::class,
+                PoProgressWidget::class,
             ])
             ->pages([
                 Pages\Dashboard::class,

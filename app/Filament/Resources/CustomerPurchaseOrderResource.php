@@ -18,6 +18,7 @@ use Filament\Tables;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rules\Unique;
 
@@ -51,7 +52,8 @@ class CustomerPurchaseOrderResource extends Resource
                 Forms\Components\DatePicker::make('order_date')->label('Tanggal Masuk PO')->default(now())->required(),
                 Forms\Components\DatePicker::make('requested_delivery_date')->label('Tanggal Kirim Diminta'),
                 Forms\Components\Select::make('status')->label('Status Progress PO')->options(static::statusOptions())
-                    ->default('PENDING')->required(),
+                    ->default('PENDING')->required()
+                    ->helperText('Status dihitung otomatis dari produksi & pengiriman. Pilih hanya Hold/Cancel untuk pengecualian manual.'),
                 Forms\Components\TextInput::make('sales_name')->label('Sales')->maxLength(100),
                 Forms\Components\TextInput::make('pic_name')->label('PIC Customer')->maxLength(100),
                 Forms\Components\TextInput::make('pic_phone')->label('No. HP PIC')->tel()->maxLength(30),
@@ -183,12 +185,39 @@ class CustomerPurchaseOrderResource extends Resource
         ];
     }
 
+    /** Angka ringkas tanpa desimal berlebih untuk tooltip & kolom sisa. */
+    private static function formatQty(float $qty): string
+    {
+        return rtrim(rtrim(number_format($qty, 2, ',', '.'), '0'), ',');
+    }
+
+    /**
+     * Tooltip kolom Status Progress: alasan status otomatis + kalimat
+     * bertahap (posisi kirim & produksi). HOLD/CANCELLED adalah status
+     * manual, jadi alasannya ditandai sebagai keputusan manual.
+     */
+    private static function statusTooltip(CustomerPurchaseOrder $record): string
+    {
+        $sentence = $record->progressSentence();
+
+        if (in_array($record->status, ['HOLD', 'CANCELLED'], true)) {
+            $label = static::statusOptions()[$record->status] ?? $record->status;
+
+            return "Status manual ({$label}) — {$sentence}";
+        }
+
+        $reason = app(CustomerPurchaseOrderStatusService::class)->evaluateAutoStatus($record)['reason'];
+
+        return $reason.' — '.$sentence;
+    }
+
     public static function table(Table $table): Table
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query
                 ->withSum('items', 'quantity')
                 ->withSum('items', 'delivered_quantity')
+                ->withSum('salesOrderItems as produced_sum', 'produced_quantity')
                 ->withSum('items', 'stock_available_qty')
                 ->withSum('items', 'shortage_qty'))
             ->columns([
@@ -208,16 +237,62 @@ class CustomerPurchaseOrderResource extends Resource
                 Tables\Columns\TextColumn::make('qty_po')->label('Qty PO')
                     ->state(fn (CustomerPurchaseOrder $record) => number_format((float) $record->items_sum_quantity, 2, ',', '.'))
                     ->alignEnd(),
-                Tables\Columns\TextColumn::make('qty_terkirim')->label('Terkirim')
-                    ->state(fn (CustomerPurchaseOrder $record) => number_format((float) $record->items_sum_delivered_quantity, 2, ',', '.'))
-                    ->alignEnd(),
-                Tables\Columns\TextColumn::make('sisa')->label('Sisa')
+                Tables\Columns\TextColumn::make('progres_produksi')->label('Progres Produksi')
+                    ->state(fn (CustomerPurchaseOrder $record) => new HtmlString(view('filament.partials.progress-bar', [
+                        'value' => (float) ($record->produced_sum ?? 0),
+                        'total' => (float) ($record->items_sum_quantity ?? 0),
+                        'variant' => 'emerald',
+                    ])->render()))
+                    ->alignCenter()
+                    ->tooltip(function (CustomerPurchaseOrder $record) {
+                        $produced = (float) ($record->produced_sum ?? 0);
+                        $total = (float) ($record->items_sum_quantity ?? 0);
+
+                        return 'Produksi '.static::formatQty($produced).' dari '.static::formatQty($total)
+                            .' — sisa produksi '.static::formatQty(max(0, $total - $produced)).'.';
+                    }),
+                Tables\Columns\TextColumn::make('progres_kirim')->label('Progres Kirim')
+                    ->state(fn (CustomerPurchaseOrder $record) => new HtmlString(view('filament.partials.progress-bar', [
+                        'value' => (float) ($record->items_sum_delivered_quantity ?? 0),
+                        'total' => (float) ($record->items_sum_quantity ?? 0),
+                        'variant' => 'sky',
+                    ])->render()))
+                    ->alignCenter()
+                    ->tooltip(fn (CustomerPurchaseOrder $record) => $record->shipmentsTooltip()),
+                Tables\Columns\TextColumn::make('sisa')->label('Sisa Kirim')
                     ->state(fn (CustomerPurchaseOrder $record) => number_format(
                         max(0, (float) $record->items_sum_quantity - (float) $record->items_sum_delivered_quantity), 2, ',', '.'
                     ))
                     ->badge()->color('warning')->alignEnd(),
+                Tables\Columns\TextColumn::make('sisa_produksi')->label('Sisa Produksi')
+                    ->state(fn (CustomerPurchaseOrder $record) => static::formatQty(max(0,
+                        (float) ($record->items_sum_quantity ?? 0) - (float) ($record->produced_sum ?? 0))))
+                    ->badge()->color('violet')->alignEnd(),
                 Tables\Columns\TextColumn::make('total')->label('Nilai PO')->money('IDR'),
-                Tables\Columns\TextColumn::make('fulfillment_status')->label('Status')
+                Tables\Columns\TextColumn::make('status')->label('Status Progress')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state) => static::statusOptions()[$state] ?? $state)
+                    ->color(fn (?string $state) => match ($state) {
+                        'READY' => 'success',
+                        'ON_PROGRESS' => 'info',
+                        'NO_MATERIAL' => 'danger',
+                        'SHIPPED' => 'primary',
+                        'HOLD' => 'warning',
+                        'CANCELLED' => 'gray',
+                        default => 'warning',
+                    })
+                    ->icon(fn (?string $state) => match ($state) {
+                        'READY' => 'heroicon-m-check-circle',
+                        'ON_PROGRESS' => 'heroicon-m-arrow-path',
+                        'NO_MATERIAL' => 'heroicon-m-exclamation-triangle',
+                        'SHIPPED' => 'heroicon-m-truck',
+                        'HOLD' => 'heroicon-m-pause',
+                        'CANCELLED' => 'heroicon-m-x-mark',
+                        default => 'heroicon-m-clock',
+                    })
+                    ->tooltip(fn (CustomerPurchaseOrder $record) => static::statusTooltip($record))
+                    ->action('view'),
+                Tables\Columns\TextColumn::make('fulfillment_status')->label('Pengiriman')
                     ->badge()
                     ->formatStateUsing(fn (?string $state) => $state === 'CLOSED' ? 'CLOSED' : 'OPEN')
                     ->color(fn (?string $state) => $state === 'CLOSED' ? 'success' : 'warning')
@@ -261,10 +336,10 @@ class CustomerPurchaseOrderResource extends Resource
                         try {
                             $order = app(SalesOrderService::class)->createFromCustomerPurchaseOrder($record);
                             Notification::make()->title("Sales Order {$order->number} dibuat")->success()->send();
-                            \Illuminate\Support\Facades\Log::info('CustomerPO converted to SO', ['po_id' => $record->id, 'so_number' => $order->number]);
+                            Log::info('CustomerPO converted to SO', ['po_id' => $record->id, 'so_number' => $order->number]);
                         } catch (\Throwable $e) {
                             Notification::make()->title('Gagal membuat Sales Order')->body($e->getMessage())->danger()->send();
-                            \Illuminate\Support\Facades\Log::error('CustomerPO to SO failed', ['po_id' => $record->id, 'error' => $e->getMessage()]);
+                            Log::error('CustomerPO to SO failed', ['po_id' => $record->id, 'error' => $e->getMessage()]);
                         }
                     }),
                 Tables\Actions\Action::make('sync_status')->label('Sync Status')->icon('heroicon-o-arrow-path')
@@ -274,10 +349,10 @@ class CustomerPurchaseOrderResource extends Resource
                         try {
                             $count = app(CustomerPurchaseOrderStatusService::class)->syncOpenOrders();
                             Notification::make()->title("Status {$count} PO disinkronkan")->success()->send();
-                            \Illuminate\Support\Facades\Log::info('CustomerPO sync status completed', ['synced_count' => $count]);
+                            Log::info('CustomerPO sync status completed', ['synced_count' => $count]);
                         } catch (\Throwable $e) {
                             Notification::make()->title('Gagal sync status')->body($e->getMessage())->danger()->send();
-                            \Illuminate\Support\Facades\Log::error('CustomerPO sync status failed', [
+                            Log::error('CustomerPO sync status failed', [
                                 'error' => $e->getMessage(),
                             ]);
                         }

@@ -10,7 +10,7 @@ class DeliveryOrder extends Model
 {
     protected $fillable = [
         'number', 'sales_order_id', 'customer_purchase_order_id', 'customer_id', 'delivery_date', 'vehicle_number',
-        'driver_name', 'total_weight_kg', 'status', 'notes', 'created_by',
+        'vehicle_type', 'driver_name', 'total_weight_kg', 'status', 'notes', 'created_by',
     ];
 
     protected function casts(): array
@@ -32,6 +32,7 @@ class DeliveryOrder extends Model
     {
         return $this->belongsTo(SalesOrder::class);
     }
+
     public function customerPurchaseOrder(): BelongsTo
     {
         return $this->belongsTo(CustomerPurchaseOrder::class);

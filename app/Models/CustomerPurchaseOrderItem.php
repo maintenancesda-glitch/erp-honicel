@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Services\CustomerPurchaseOrderStatusService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CustomerPurchaseOrderItem extends Model
 {
@@ -56,6 +58,31 @@ class CustomerPurchaseOrderItem extends Model
         return $this->belongsTo(Product::class);
     }
 
+    /**
+     * Item Sales Order yang lahir dari konversi PO ini (bisa lebih dari satu
+     * bila PO pernah dipecah jadi beberapa SO).
+     */
+    public function salesOrderItems(): HasMany
+    {
+        return $this->hasMany(SalesOrderItem::class, 'customer_purchase_order_item_id');
+    }
+
+    /** Total qty yang sudah dihasilkan SPK untuk item ini. */
+    public function producedQty(): float
+    {
+        if ($this->relationLoaded('salesOrderItems')) {
+            return (float) $this->salesOrderItems->sum('produced_quantity');
+        }
+
+        return (float) $this->salesOrderItems()->sum('produced_quantity');
+    }
+
+    /** Sisa qty yang belum diproduksi untuk item ini. */
+    public function remainingToProduceQty(): float
+    {
+        return max(0, (float) $this->quantity - $this->producedQty());
+    }
+
     public function remainingQty(): float
     {
         return max(0, (float) $this->quantity - (float) $this->delivered_quantity);
@@ -65,7 +92,7 @@ class CustomerPurchaseOrderItem extends Model
     public function syncStatus(): void
     {
         if ($this->customerPurchaseOrder) {
-            app(\App\Services\CustomerPurchaseOrderStatusService::class)->sync($this->customerPurchaseOrder);
+            app(CustomerPurchaseOrderStatusService::class)->sync($this->customerPurchaseOrder);
         }
     }
 }

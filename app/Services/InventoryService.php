@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Exceptions\InsufficientStockException;
+use App\Exceptions\InvalidStatusException;
 use App\Models\CustomerPurchaseOrder;
 use App\Models\DeliveryOrder;
 use App\Models\GoodsReceipt;
@@ -10,10 +12,7 @@ use App\Models\Material;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\StockMovement;
-use App\Exceptions\InsufficientStockException;
-use App\Exceptions\InvalidStatusException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -214,6 +213,17 @@ class InventoryService
                 $soItem = $item->sales_order_item_id ? $item->salesOrderItem : null;
                 $poItem = $soItem?->customerPurchaseOrderItem;
 
+                // Item tanpa produk (alur Quotation tidak menempelkan produk
+                // master): pasangkan produk wakil dari spesifikasi/kategori item
+                // SO supaya mutasi stok OUT tetap tercatat.
+                if (! $item->product_id && $soItem) {
+                    $resolved = $this->poStatus->resolveProductFor($soItem);
+
+                    if ($resolved) {
+                        $item->update(['product_id' => $resolved->id]);
+                    }
+                }
+
                 if ($quantity <= 0) {
                     throw new RuntimeException('Qty kirim pada Surat Jalan harus lebih dari 0.');
                 }
@@ -221,16 +231,21 @@ class InventoryService
                 // Stok dicatat dalam satuan produk, sedangkan qty Surat Jalan memakai
                 // satuan item PO. Konversi dulu supaya validasi & ledger tidak salah satuan.
                 $stockQuantity = $quantity;
-                if ($item->product_id && $poItem) {
+                $spec = $poItem?->toArray() ?? $soItem?->toArray();
+
+                if ($item->product_id && $spec) {
                     $converted = $this->poStatus->convertToProductUnit(
-                        $item->product, $quantity, $poItem->toArray()
+                        $item->product, $quantity, $spec
                     );
 
                     if ($converted === null) {
+                        $source = $poItem
+                            ? "Satuan item PO {$poItem->customerPurchaseOrder?->number} ({$poItem->unit})"
+                            : 'Satuan item Sales Order ('.($spec['unit'] ?? '—').')';
+
                         throw new RuntimeException(
-                            "Satuan item PO {$poItem->customerPurchaseOrder?->number} ({$poItem->unit}) tidak dapat "
-                            ."dikonversi ke satuan produk {$item->product->name} ({$item->product->unit?->code}). "
-                            .'Perbaiki satuan pada item PO atau master produk.'
+                            "{$source} tidak dapat dikonversi ke satuan produk {$item->product->name} "
+                            ."({$item->product->unit?->code}). Perbaiki satuan pada item tersebut atau master produk."
                         );
                     }
 

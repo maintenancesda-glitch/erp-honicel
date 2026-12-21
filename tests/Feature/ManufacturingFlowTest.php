@@ -211,4 +211,91 @@ class ManufacturingFlowTest extends TestCase
         $nextWorkOrder = app(WorkOrderService::class)->createFromSalesOrderItem($item->refresh(), []);
         $this->assertSame(6.0, (float) $nextWorkOrder->target_qty);
     }
+
+    public function test_mutasi_stok_tercatat_meski_item_tanpa_produk_master(): void
+    {
+        $customer = Customer::firstOrFail();
+        $product = Product::where('category', 'BOARD')->firstOrFail();
+
+        // Item SO tanpa product_id — seperti data nyata: alur Quotation tidak
+        // menempelkan produk master ke item.
+        $order = SalesOrder::create([
+            'number' => 'SO/TEST/NO-PRODUCT',
+            'customer_id' => $customer->id,
+            'order_date' => now(),
+            'status' => 'CONFIRMED',
+            'total' => 0,
+        ]);
+
+        $item = $order->items()->create([
+            'description' => 'Honeycomb Board 2000x1000x20',
+            'product_category' => 'BOARD',
+            'length_mm' => 2000,
+            'width_mm' => 1000,
+            'thickness_mm' => 20,
+            'quantity' => 10,
+            'unit' => 'PCS',
+            'waste_percentage' => 10,
+        ]);
+
+        $this->assertNull($item->product_id);
+
+        $workOrder = app(WorkOrderService::class)->createFromSalesOrderItem($item, [
+            'target_qty' => 10,
+            'unit' => 'PCS',
+        ]);
+        $this->assertNull($workOrder->product_id);
+
+        $log = ProductionLog::create([
+            'work_order_id' => $workOrder->id,
+            'log_date' => now(),
+            'shift' => 'SHIFT_1',
+            'leader_name' => 'Wayan',
+            'machine_name' => 'Mesin Laminating',
+            'good_qty' => 10,
+            'reject_qty' => 0,
+            'good_weight_kg' => 96,
+            'core_paper_used_kg' => 100,
+            'trim_weight_kg' => 4,
+            'status' => 'DRAFT',
+        ]);
+
+        app(WorkOrderService::class)->postProductionLog($log);
+
+        // IN tercatat lewat produk wakil hasil resolve kategori item SO.
+        $this->assertSame('POSTED', $log->refresh()->status);
+        $this->assertSame($product->id, (int) $workOrder->refresh()->product_id);
+        $this->assertDatabaseHas('stock_movements', [
+            'item_type' => 'PRODUCT', 'type' => 'PRODUCTION_OUTPUT', 'item_id' => $product->id,
+        ]);
+
+        // Kirim Surat Jalan — item juga tanpa product_id.
+        $delivery = DeliveryOrder::create([
+            'number' => 'DO/TEST/NO-PRODUCT',
+            'sales_order_id' => $order->id,
+            'customer_id' => $customer->id,
+            'delivery_date' => now(),
+            'status' => 'DRAFT',
+        ]);
+
+        $delivery->items()->create([
+            'sales_order_item_id' => $item->id,
+            'description' => $item->description,
+            'quantity' => 10,
+            'weight_kg' => 96,
+        ]);
+
+        $this->assertNull($delivery->items()->first()->product_id);
+
+        app(InventoryService::class)->postDeliveryOrder($delivery->refresh());
+
+        $this->assertSame('SHIPPED', $delivery->refresh()->status);
+        $this->assertSame($product->id, (int) $delivery->items()->first()->product_id);
+        $this->assertDatabaseHas('stock_movements', [
+            'item_type' => 'PRODUCT', 'type' => 'OUT', 'reference_type' => 'DO', 'reference_id' => $delivery->id,
+        ]);
+
+        // IN 10 − OUT 10 = 0 (produk BOARD bersatuan PCS, tanpa konversi).
+        $this->assertEqualsWithDelta(0.0, $product->stockQty(), 0.001);
+    }
 }

@@ -2,16 +2,14 @@
 
 namespace App\Services;
 
-use App\Models\Material;
-use App\Models\ProductionLog;
-use App\Models\Product;
-use App\Models\WorkOrder;
-use App\Models\WorkOrderMaterial;
 use App\Exceptions\DomainValidationException;
 use App\Exceptions\InvalidStatusException;
+use App\Models\Material;
+use App\Models\ProductionLog;
+use App\Models\SalesOrderItem;
+use App\Models\WorkOrder;
+use App\Models\WorkOrderMaterial;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use RuntimeException;
 
 class WorkOrderService
 {
@@ -19,13 +17,12 @@ class WorkOrderService
         private HoneycombCalculatorService $calculator,
         private ProductionCostService $costService,
         private InventoryService $inventory,
-    ) {
-    }
+    ) {}
 
     /**
      * Terbitkan SPK dari satu baris Sales Order (PPIC).
      */
-    public function createFromSalesOrderItem(\App\Models\SalesOrderItem $item, array $attributes = []): WorkOrder
+    public function createFromSalesOrderItem(SalesOrderItem $item, array $attributes = []): WorkOrder
     {
         return DB::transaction(function () use ($item, $attributes) {
             $remaining = $item->remainingToProduceQty();
@@ -162,10 +159,10 @@ class WorkOrderService
 
         $balance = $log->massBalance();
 
-        if (! $balance['skipped'] && ! $balance['within_tolerance'] && !$log->diff_reason) {
+        if (! $balance['skipped'] && ! $balance['within_tolerance'] && ! $log->diff_reason) {
             throw new DomainValidationException(
                 'Laporan produksi tidak dapat diposting karena selisih massa '
-                . number_format(abs($balance['diff_pct']), 2).'% melebihi toleransi ±5%!'
+                .number_format(abs($balance['diff_pct']), 2).'% melebihi toleransi ±5%!'
                 .' Silakan isi kolom Alasan Selisih (diff_reason) terlebih dahulu.'
             );
         }
@@ -201,10 +198,23 @@ class WorkOrderService
                     ->increment('actual_qty', round($weightKg, 4));
             }
 
-            if ($workOrder->product_id && (float) $log->good_qty > 0) {
+            // Produk wakil untuk WO yang tidak menempelkan produk master
+            // (alur Quotation → Sales Order membiarkan product_id kosong).
+            $product = $workOrder->product;
+
+            if (! $product && $workOrder->sales_order_item_id) {
+                $product = app(CustomerPurchaseOrderStatusService::class)
+                    ->resolveProductFor($workOrder->salesOrderItem);
+
+                if ($product) {
+                    $workOrder->update(['product_id' => $product->id]);
+                }
+            }
+
+            if ($product && (float) $log->good_qty > 0) {
                 $this->inventory->record(
-                    'PRODUCT', $workOrder->product_id, 'PRODUCTION_OUTPUT', (float) $log->good_qty,
-                    (float) $log->good_weight_kg, $workOrder->product?->unit_id, 'WO', $workOrder->id,
+                    'PRODUCT', $product->id, 'PRODUCTION_OUTPUT', (float) $log->good_qty,
+                    (float) $log->good_weight_kg, $product->unit_id, 'WO', $workOrder->id,
                     null, "Hasil produksi SPK {$workOrder->number}"
                 );
             }
@@ -287,6 +297,13 @@ class WorkOrderService
             ->sum('produced_qty');
 
         $item->update(['produced_quantity' => $produced]);
+
+        // Produksi berubah -> status operasional PO customer ikut dievaluasi ulang.
+        $purchaseOrder = $item->customerPurchaseOrderItem?->customerPurchaseOrder;
+
+        if ($purchaseOrder) {
+            app(CustomerPurchaseOrderStatusService::class)->syncAutoStatus($purchaseOrder);
+        }
 
         $order = $item->salesOrder;
 

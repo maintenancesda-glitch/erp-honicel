@@ -10,9 +10,13 @@ use Filament\Widgets\TableWidget;
 /** Widget: Ringkasan 7 Status PO Customer di Dashboard */
 class PocustomerStatusSummary extends TableWidget
 {
+    protected static bool $isDiscovered = false;
+
     protected static ?string $heading = 'Status PO Customer';
 
-    protected int | string | array $columnSpan = 'full';
+    protected static ?int $sort = 1;
+
+    protected int|string|array $columnSpan = 'full';
 
     public function getTableRecordKey($record): string
     {

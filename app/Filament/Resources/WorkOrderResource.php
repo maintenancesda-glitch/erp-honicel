@@ -13,8 +13,10 @@ use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Support\Exceptions\Halt;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Log;
 
 class WorkOrderResource extends Resource
 {
@@ -57,10 +59,18 @@ class WorkOrderResource extends Resource
                         ->mapWithKeys(fn (SalesOrderItem $item) => [$item->id => static::salesOrderItemLabel($item)])
                         ->all())
                     ->preload()->live()
+                    ->afterStateUpdated(function (?string $state, Forms\Set $set): void {
+                        $item = $state ? SalesOrderItem::find($state) : null;
+
+                        if ($item) {
+                            $set('description', $item->description);
+                        }
+                    })
                     ->helperText('Hanya baris item yang sudah tersimpan di Sales Order yang bisa dipilih. Item SO dibuat lewat konversi Quotation atau PO Customer.'),
                 Forms\Components\Select::make('product_id')->label('Produk Jadi')
                     ->relationship('product', 'name')->searchable()->preload(),
-                Forms\Components\TextInput::make('description')->label('Deskripsi Pekerjaan')->required()->columnSpan(2),
+                Forms\Components\TextInput::make('description')->label('Deskripsi Pekerjaan')->required()->columnSpan(2)
+                    ->helperText('Terisi otomatis dari Item Sales Order yang dipilih, masih bisa diubah.'),
                 Forms\Components\Select::make('production_line_id')->label('Lini Produksi')
                     ->relationship('productionLine', 'name')->searchable()->preload(),
                 Forms\Components\TextInput::make('target_qty')->label('Target Produksi')->numeric()->required(),
@@ -117,13 +127,13 @@ class WorkOrderResource extends Resource
                         default => $state,
                     })
                     ->colors([
-                    'gray' => 'DRAFT',
-                    'info' => 'APPROVED',
-                    'warning' => 'IN_PROGRESS',
-                    'primary' => 'PARTIAL',
-                    'success' => 'COMPLETED',
-                    'danger' => 'CANCELLED',
-                ]),
+                        'gray' => 'DRAFT',
+                        'info' => 'APPROVED',
+                        'warning' => 'IN_PROGRESS',
+                        'primary' => 'PARTIAL',
+                        'success' => 'COMPLETED',
+                        'danger' => 'CANCELLED',
+                    ]),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')->label('Status')->options([
@@ -145,7 +155,7 @@ class WorkOrderResource extends Resource
                                 ->danger()
                                 ->send();
 
-                            throw new \Filament\Support\Exceptions\Halt();
+                            throw new Halt;
                         }
 
                         $record->update($data);
@@ -157,10 +167,10 @@ class WorkOrderResource extends Resource
                         try {
                             app(WorkOrderService::class)->approve($record);
                             Notification::make()->title('SPK disetujui & kebutuhan material dihitung')->success()->send();
-                            \Illuminate\Support\Facades\Log::info('WorkOrder approved', ['wo_id' => $record->id]);
+                            Log::info('WorkOrder approved', ['wo_id' => $record->id]);
                         } catch (\Throwable $e) {
                             Notification::make()->title('Gagal approve')->body($e->getMessage())->danger()->send();
-                            \Illuminate\Support\Facades\Log::error('WorkOrder approve failed', ['wo_id' => $record->id, 'error' => $e->getMessage()]);
+                            Log::error('WorkOrder approve failed', ['wo_id' => $record->id, 'error' => $e->getMessage()]);
                         }
                     }),
                 Tables\Actions\Action::make('pdf')->label('Cetak SPK')->icon('heroicon-o-printer')->color('danger')
