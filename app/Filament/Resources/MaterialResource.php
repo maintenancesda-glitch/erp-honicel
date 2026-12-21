@@ -12,6 +12,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Log;
 
 class MaterialResource extends Resource
 {
@@ -78,6 +79,9 @@ class MaterialResource extends Resource
                 Tables\Columns\TextColumn::make('paper_type')->label('Tipe')->placeholder('-'),
                 Tables\Columns\TextColumn::make('gsm')->label('GSM')->numeric(decimalPlaces: 1)->placeholder('-'),
                 Tables\Columns\TextColumn::make('unit.code')->label('Satuan'),
+                Tables\Columns\TextColumn::make('rolls_count')->label('Jumlah Roll')
+                    ->counts('rolls')
+                    ->alignEnd(),
                 Tables\Columns\TextColumn::make('stock_weight_kg')->label('Stok (kg)')
                     ->state(fn (Material $record) => number_format($record->stockWeightKg(), 2, ',', '.'))
                     ->alignEnd(),
@@ -85,6 +89,7 @@ class MaterialResource extends Resource
                 Tables\Columns\IconColumn::make('is_active')->label('Aktif')->boolean(),
             ])
             ->filters([
+                Tables\Filters\TernaryFilter::make('is_active')->label('Status Aktif')->default(true),
                 Tables\Filters\SelectFilter::make('category')->label('Kategori')
                     ->options([
                         'PAPER_ROLL' => 'Kertas Roll',
@@ -114,7 +119,7 @@ class MaterialResource extends Resource
                             Notification::make()->title('Penyesuaian stok tercatat')->success()->send();
                         } catch (\Throwable $e) {
                             Notification::make()->title('Gagal penyesuaian stok')->body($e->getMessage())->danger()->send();
-                            \Illuminate\Support\Facades\Log::error('Material adjustStock failed', [
+                            Log::error('Material adjustStock failed', [
                                 'material_id' => $record->id,
                                 'error' => $e->getMessage(),
                             ]);

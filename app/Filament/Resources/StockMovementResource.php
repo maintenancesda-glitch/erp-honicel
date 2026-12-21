@@ -60,7 +60,6 @@ class StockMovementResource extends Resource
                 Tables\Columns\TextColumn::make('weight_kg')->label('Berat (kg)')->numeric(decimalPlaces: 4)->alignEnd(),
                 Tables\Columns\TextColumn::make('reference_type')->label('Ref.'),
                 Tables\Columns\TextColumn::make('reference_id')->label('ID Ref.'),
-                Tables\Columns\TextColumn::make('roll.roll_code')->label('Roll')->placeholder('-'),
                 Tables\Columns\TextColumn::make('notes')->label('Catatan')->limit(30),
             ])
             ->filters([

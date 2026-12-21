@@ -561,6 +561,7 @@ class ProductionLogResource extends Resource
     {
         $options = fn (?string $paperType = null) => Material::query()
             ->where('category', 'PAPER_ROLL')
+            ->where('is_active', true)
             ->when($paperType, fn ($query) => $query->where('paper_type', $paperType))
             ->orderBy('name')
             ->pluck('name', 'id')

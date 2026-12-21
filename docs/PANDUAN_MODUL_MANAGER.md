@@ -202,6 +202,36 @@ diubah.
 
 ---
 
+## 7A. Master Stok Kertas & Roll
+
+Master **Material & Roll** menyimpan jenis kertas per tipe, lebar, dan GSM,
+misalnya *Medium 1250 GSM 140*. Kode roll hanya ada di master ini, di tab
+**Tracking Roll Kertas** pada baris material.
+
+- Di laporan, produksi, mutasi stok, dan widget stok, kertas hanya tampil
+  sebagai jenis kertas (nama material), tanpa kode roll.
+- Stok kertas dihitung dari total sisa berat roll. Roll baru dicatat di
+  master; penerimaan barang tidak lagi meminta kode roll.
+- Material lama tanpa lebar sudah dinonaktifkan dan saldonya dinolkan.
+
+### Impor stok opname dari Excel
+
+File opname bulanan (satu baris = satu roll: nama barang, kode roll, berat,
+sisa kg) bisa diimpor ulang kapan saja:
+
+```bash
+php artisan paper:import-rolls "KERTAS TEMPLATE TNG 2024-2026.xlsx" --sheet=DESEMBER --dry-run
+php artisan paper:import-rolls "KERTAS TEMPLATE TNG 2024-2026.xlsx" --sheet=DESEMBER
+```
+
+Aturan impor:
+
+- Nama dirapikan ke format `Tipe Lebar GSM Gsm` (mis. `Medium 1250 GSM 140`).
+- Kode roll dobel diambil baris terakhir yang berisi sisa.
+- Baris tanpa sisa dianggap sisa = berat penuh.
+- Saldo stok disesuaikan lewat mutasi **Penyesuaian (OPNAME)** sehingga
+  sama dengan total sisa roll. Aman dijalankan ulang.
+
 ## 8. Master Part Mesin & Downtime per Kejadian
 
 Fitur ini membuat "part mana yang paling sering rusak" bisa direkap, bukan

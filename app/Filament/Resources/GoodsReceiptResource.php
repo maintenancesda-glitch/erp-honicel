@@ -12,13 +12,14 @@ use App\Services\DocumentNumberService;
 use App\Services\InventoryService;
 use App\Services\SupplierDeliveryMemoService;
 use Filament\Forms;
+use Filament\Forms\Form;
 use Filament\Forms\Get;
 use Filament\Forms\Set;
-use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Log;
 
 class GoodsReceiptResource extends Resource
 {
@@ -149,7 +150,6 @@ class GoodsReceiptResource extends Resource
                             }
                         }),
                     Forms\Components\TextInput::make('unit_price')->label('Harga Satuan')->numeric()->columnSpan(2),
-                    Forms\Components\TextInput::make('roll_code')->label('Kode Roll (kertas)')->columnSpan(2),
                     Forms\Components\TextInput::make('weight_kg')->label('Berat (kg)')->numeric()->step('0.0001')->default(0)
                         ->dehydrateStateUsing(fn ($state) => (float) $state)->columnSpan(4),
                     Forms\Components\Select::make('discrepancy_type')->label('Jenis Selisih')->columnSpan(4)
@@ -225,10 +225,10 @@ class GoodsReceiptResource extends Resource
                         try {
                             app(InventoryService::class)->postGoodsReceipt($record);
                             Notification::make()->title('Penerimaan diposting, stok bertambah')->success()->send();
-                            \Illuminate\Support\Facades\Log::info('GoodsReceipt posted', ['gr_id' => $record->id]);
+                            Log::info('GoodsReceipt posted', ['gr_id' => $record->id]);
                         } catch (\Throwable $e) {
                             Notification::make()->title('Gagal posting')->body($e->getMessage())->danger()->send();
-                            \Illuminate\Support\Facades\Log::error('GoodsReceipt post failed', ['gr_id' => $record->id, 'error' => $e->getMessage()]);
+                            Log::error('GoodsReceipt post failed', ['gr_id' => $record->id, 'error' => $e->getMessage()]);
                         }
                     }),
             ])
