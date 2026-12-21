@@ -2,11 +2,14 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\ExportsReportTables;
+use App\Filament\Concerns\HasNoPeriodFilter;
 use App\Filament\Concerns\HasReportAccess;
 use App\Models\ProductionLine;
 use App\Models\WorkOrder;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Simulator parameter speed, efisiensi, jam kerja, dan SDM per lini produksi.
@@ -20,6 +23,8 @@ use Illuminate\Support\Collection;
  */
 class CapacitySimulator extends Page
 {
+    use ExportsReportTables;
+    use HasNoPeriodFilter;
     use HasReportAccess;
 
     protected static ?string $navigationIcon = 'heroicon-o-calculator';
@@ -252,5 +257,61 @@ class CapacitySimulator extends Page
     protected function remainingQty(WorkOrder $workOrder): float
     {
         return max(0.0, (float) $workOrder->target_qty - (float) $workOrder->produced_qty);
+    }
+
+    /** Unduh simulasi kapasitas per lini memakai parameter yang sedang aktif. */
+    public function exportExcel(): BinaryFileResponse
+    {
+        [$headings, $rows] = $this->exportTable();
+
+        return $this->downloadExcel('Simulasi Kapasitas Lini', $headings, $rows, $this->exportFilename('simulasi-kapasitas'));
+    }
+
+    public function exportPdf(): BinaryFileResponse
+    {
+        [$headings, $rows] = $this->exportTable();
+
+        return $this->downloadPdf(
+            'Simulasi Kapasitas Lini',
+            $headings,
+            $rows,
+            $this->exportFilename('simulasi-kapasitas'),
+            'Simulasi memakai speed, efisiensi, jam kerja, dan SDM yang sedang aktif di halaman; master lini produksi tidak diubah. Estimasi hari memakai jam mesin dan jam orang dari SPK aktif, tanggal selesai melewati Sabtu–Minggu.',
+        );
+    }
+
+    /** @return array{0: array<int, string>, 1: array<int, array<int, mixed>>} */
+    protected function exportTable(): array
+    {
+        $headings = [
+            'Lini', 'Proses', 'Speed standar', 'Speed simulasi', 'Efisiensi (%)', 'Jam/hari', 'SDM',
+            'Kapasitas/hari', 'Satuan kapasitas', 'Catatan kapasitas', 'SPK aktif', 'Sisa qty',
+            'Jam mesin', 'Jam orang', 'Estimasi hari', 'Penghambat', 'Perkiraan selesai',
+        ];
+
+        $num = fn ($value) => number_format((float) $value, 0, ',', '.');
+        $dec = fn ($value) => number_format((float) $value, 1, ',', '.');
+
+        $rows = collect($this->rows)->map(fn (array $row) => [
+            $row['name'],
+            $row['process_type'] ?: 'LAIN',
+            $dec($row['base_speed']),
+            $dec($row['speed']),
+            $num($row['efficiency']),
+            $dec($row['hours']),
+            $num($row['sdm']),
+            $num($row['capacity']),
+            $row['capacity_unit'],
+            $row['capacity_note'] ?? '—',
+            $num($row['orders']),
+            $num($row['remaining_qty']),
+            $dec($row['machine_hours']),
+            $dec($row['man_hours']),
+            $row['days'] === null ? 'n/a' : $dec($row['days']).' hari',
+            $row['limiter'] ?? '—',
+            $row['finish_date']?->format('d/m/Y') ?? '—',
+        ])->all();
+
+        return [$headings, $rows];
     }
 }

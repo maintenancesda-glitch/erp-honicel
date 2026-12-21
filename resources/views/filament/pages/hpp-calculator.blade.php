@@ -2,6 +2,19 @@
 @php($calc = $result['calc'])
 @php($cost = $result['cost'])
 <x-filament-panels::page>
+    <div class="mx-auto mb-4 flex max-w-[1600px] flex-wrap items-center justify-between gap-3">
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+            Simpan simulasi HPP beserta spesifikasi, harga bahan, dan biaya mesin yang sedang aktif.
+        </p>
+        <div class="flex gap-2">
+            <x-filament::button wire:click="exportExcel" size="sm" color="gray" icon="heroicon-o-arrow-down-tray">
+                Excel
+            </x-filament::button>
+            <x-filament::button wire:click="exportPdf" size="sm" color="gray" icon="heroicon-o-document-arrow-down">
+                PDF
+            </x-filament::button>
+        </div>
+    </div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-[1600px] mx-auto">
         {{-- Spesifikasi Produk --}}
         <x-filament::section heading="Spesifikasi Produk">

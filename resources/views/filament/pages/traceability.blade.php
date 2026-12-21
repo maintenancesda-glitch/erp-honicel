@@ -16,10 +16,20 @@
                        class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:bg-gray-900 dark:text-white" />
             </label>
 
-            <div class="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
-                Mencari pada nomor batch, mesin, lini, SPK, pesanan penjualan, customer, PO customer, produk,
-                leader, kategori downtime, catatan kendala, alasan selisih, dan tanggal laporan.
-                Laporan <strong>draft</strong> ikut dicari karena sudah dipakai di lantai produksi.
+            <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-3 dark:border-gray-800">
+                <p class="max-w-3xl flex-1 text-xs text-gray-500 dark:text-gray-400">
+                    Mencari pada nomor batch, mesin, lini, SPK, pesanan penjualan, customer, PO customer, produk,
+                    leader, kategori downtime, catatan kendala, alasan selisih, dan tanggal laporan.
+                    Laporan <strong>draft</strong> ikut dicari karena sudah dipakai di lantai produksi.
+                </p>
+                <div class="flex gap-2">
+                    <x-filament::button wire:click="exportExcel" size="sm" color="gray" icon="heroicon-o-arrow-down-tray">
+                        Excel
+                    </x-filament::button>
+                    <x-filament::button wire:click="exportPdf" size="sm" color="gray" icon="heroicon-o-document-arrow-down">
+                        PDF
+                    </x-filament::button>
+                </div>
             </div>
         </div>
 

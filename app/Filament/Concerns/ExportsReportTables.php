@@ -11,14 +11,17 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * Unduh tabel laporan sebagai Excel atau PDF.
  *
  * Halaman laporan menyusun header dan barisnya sendiri (sesuai filter yang
- * sedang aktif), trait ini hanya menangani berkasnya supaya ketiga laporan
- * memakai format dan nama file yang sama.
+ * sedang aktif), trait ini hanya menangani berkasnya supaya seluruh halaman
+ * memakai format dan nama file yang sama. Halaman yang tidak punya filter
+ * periode (kalkulator, stok, lacak batch) memakai trait HasNoPeriodFilter
+ * supaya $this->periodLabel dan $this->period tetap terisi.
  */
 trait ExportsReportTables
 {
     /**
      * @param  array<int, string>  $headings
      * @param  array<int, array<int, mixed>>  $rows
+     * @param  string|null  $notes  Catatan kaki PDF; bila kosong memakai catatan laporan produksi.
      */
     protected function downloadExcel(string $title, array $headings, array $rows, string $filename): BinaryFileResponse
     {
@@ -29,7 +32,7 @@ trait ExportsReportTables
      * @param  array<int, string>  $headings
      * @param  array<int, array<int, mixed>>  $rows
      */
-    protected function downloadPdf(string $title, array $headings, array $rows, string $filename): BinaryFileResponse
+    protected function downloadPdf(string $title, array $headings, array $rows, string $filename, ?string $notes = null): BinaryFileResponse
     {
         $path = tempnam(sys_get_temp_dir(), 'laporan-').'.pdf';
 
@@ -39,15 +42,23 @@ trait ExportsReportTables
             'rows' => $rows,
             'period' => $this->periodLabel,
             'filters' => $this->exportFilterSummary(),
+            'notes' => $notes,
         ])->setPaper('a4', 'landscape')->save($path);
 
         return response()->download($path, $filename.'.pdf')->deleteFileAfterSend();
     }
 
-    /** Nama file: awalan laporan + rentang tanggal periode aktif. */
+    /**
+     * Nama file: awalan laporan + rentang tanggal periode aktif.
+     * Periode sehari (atau halaman tanpa filter memakai waktu ekspor) hanya
+     * menulis satu tanggal agar nama filenya tidak tanggal ganda.
+     */
     protected function exportFilename(string $prefix): string
     {
-        return $prefix.'-'.$this->period->start->format('Ymd').'-'.$this->period->end->format('Ymd');
+        $start = $this->period->start->format('Ymd');
+        $end = $this->period->end->format('Ymd');
+
+        return $prefix.'-'.$start.($start === $end ? '' : '-'.$end);
     }
 
     /** Ringkasan filter aktif untuk dicetak di kepala PDF. */

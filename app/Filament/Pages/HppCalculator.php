@@ -2,13 +2,20 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\ExportsReportTables;
+use App\Filament\Concerns\HasNoPeriodFilter;
 use App\Models\Material;
 use App\Services\HoneycombCalculatorService;
 use App\Services\ProductionCostService;
 use Filament\Pages\Page;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class HppCalculator extends Page
 {
+    use ExportsReportTables;
+    use HasNoPeriodFilter;
+
     protected static ?string $navigationIcon = 'heroicon-o-calculator';
 
     protected static ?string $navigationGroup = 'Penjualan';
@@ -202,7 +209,7 @@ class HppCalculator extends Page
             return ['calc' => $calc, 'cost' => $cost];
         } catch (\Throwable $e) {
             report($e);
-            \Illuminate\Support\Facades\Log::error('HPP calculator failed', [
+            Log::error('HPP calculator failed', [
                 'error' => $e->getMessage(),
             ]);
 
@@ -258,5 +265,116 @@ class HppCalculator extends Page
         return collect(config('honeycomb.cells'))
             ->mapWithKeys(fn ($cell) => [$cell['code'] => "{$cell['code']} — {$cell['cell_size_mm']} mm"])
             ->all();
+    }
+
+    /** Unduh simulasi HPP dengan parameter yang sedang diketik di halaman. */
+    public function exportExcel(): BinaryFileResponse
+    {
+        [$headings, $rows] = $this->exportTable();
+
+        return $this->downloadExcel('Kalkulator Simulasi HPP', $headings, $rows, $this->exportFilename('kalkulator-hpp'));
+    }
+
+    public function exportPdf(): BinaryFileResponse
+    {
+        [$headings, $rows] = $this->exportTable();
+
+        return $this->downloadPdf(
+            'Kalkulator Simulasi HPP',
+            $headings,
+            $rows,
+            $this->exportFilename('kalkulator-hpp'),
+            'Simulasi harga jual & HPP memakai parameter, harga kertas, lem, dan biaya mesin yang sedang aktif di halaman; tidak mengubah master material atau harga penjualan.',
+        );
+    }
+
+    /** @return array{0: array<int, string>, 1: array<int, array<int, mixed>>} */
+    protected function exportTable(): array
+    {
+        $headings = ['Bagian', 'Item', 'Nilai'];
+
+        $result = $this->result;
+        $calc = $result['calc'] ?? [];
+        $cost = $result['cost'] ?? [];
+
+        $rp = fn ($value) => 'Rp '.number_format((float) $value, 0, ',', '.');
+        $num = fn ($value, int $decimals = 2) => number_format((float) $value, $decimals, ',', '.');
+
+        $rows = [];
+        $add = function (string $bagian, string $item, string $nilai) use (&$rows) {
+            $rows[] = [$bagian, $item, $nilai];
+        };
+
+        $add('Spesifikasi', 'Kategori produk', (string) $this->productCategory);
+        $add('Spesifikasi', 'Kode cell', (string) $this->cellCode);
+        $add('Spesifikasi', 'Panjang × Lebar × Tebal (mm)',
+            $num((float) $this->toNumber($this->lengthMm), 0).' × '.$num((float) $this->toNumber($this->widthMm), 0)
+            .' × '.$num((float) $this->toNumber($this->thicknessMm), 1));
+        $add('Spesifikasi', 'Lebar roll (mm)', $num((float) $this->rollWidthMm, 0));
+        $add('Spesifikasi', 'Quantity', $num((float) $this->toNumber($this->quantity), 0).' '.(string) $this->unit);
+        if ($this->productCategory === 'PALLET') {
+            $add('Spesifikasi', 'Komponen per set', $num((float) $this->componentPerSet, 0));
+        }
+        $add('Spesifikasi', 'Sisi A × Sisi B (mm)',
+            $num((float) $this->toNumber($this->sideAMm), 0).' × '.$num((float) $this->toNumber($this->sideBMm), 0));
+        $add('Spesifikasi', 'Waste (%)', $num((float) $this->toNumber($this->wastePercentage), 0));
+
+        $add('Harga & Biaya', 'Harga kertas core (Rp/kg)', $rp($this->corePaperPrice));
+        $add('Harga & Biaya', 'Harga liner (Rp/kg)', $rp($this->linerPaperPrice));
+        $add('Harga & Biaya', 'Harga lem (Rp/kg)', $rp($this->gluePrice));
+        $add('Harga & Biaya', 'Upah tenaga kerja (Rp/jam)', $rp($this->laborRate));
+        $add('Harga & Biaya', 'OPEX mesin (Rp/jam)', $rp($this->opexPerHour));
+        $add('Harga & Biaya', 'CAPEX mesin (Rp/jam)', $rp($this->capexPerHour));
+        $add('Harga & Biaya', 'Margin (%)', $num((float) $this->toNumber($this->marginPercentage), 0));
+        $add('Harga & Biaya', 'Pajak / PPN (%)', $num((float) $this->toNumber($this->taxPercentage), 0));
+        $add('Harga & Biaya', 'Ongkos kirim', $rp($this->shippingCost));
+
+        if (isset($cost['error'])) {
+            $add('Peringatan', 'Kalkulator gagal menghitung', (string) $cost['error']);
+        }
+
+        $unitLabel = (string) ($cost['unit_label'] ?? $this->unit);
+        $add('Harga Jual & HPP', 'Harga jual per '.$unitLabel, $rp($cost['selling_price_per_unit'] ?? 0));
+        $add('Harga Jual & HPP', 'Harga jual + PPN per '.$unitLabel, $rp($cost['selling_price_inc_tax'] ?? 0));
+        $add('Harga Jual & HPP', 'HPP per '.$unitLabel, $rp($cost['hpp_per_unit'] ?? 0));
+        $add('Harga Jual & HPP', 'HPP per kg', $rp($cost['hpp_per_kg'] ?? 0));
+        $add('Harga Jual & HPP', 'Total penawaran (sebelum pajak)', $rp($cost['total_order_ex_tax'] ?? 0));
+        $add('Harga Jual & HPP', 'Profit', $rp($cost['total_profit'] ?? 0));
+        if (isset($cost['hpp_per_pallet'])) {
+            $add('Harga Jual & HPP', 'HPP per pallet', $rp($cost['hpp_per_pallet']));
+            $add('Harga Jual & HPP', 'Harga jual per pallet', $rp($cost['selling_price_per_pallet'] ?? 0));
+        }
+
+        $add('Berat & Material', 'Berat core (kg)', $num($calc['core_paper_net_kg'] ?? 0, 4));
+        $add('Berat & Material', 'Berat skin (kg)', $num($calc['skin_paper_net_kg'] ?? 0, 4));
+        $add('Berat & Material', 'Berat lem (kg)', $num($calc['glue_net_kg'] ?? 0, 4));
+        $add('Berat & Material', 'Lem per m² (kg)', $num($calc['glue_kg_per_m2'] ?? 0, 4));
+        $add('Berat & Material', 'Total berat per unit (kg)', $num($calc['total_net_fg_kg'] ?? 0, 4));
+        $add('Berat & Material', 'Berat bruto termasuk waste (kg)', $num($calc['total_gross_material_kg'] ?? 0, 2));
+        $add('Berat & Material', 'Total waste (kg)', $num($calc['waste_kg'] ?? 0, 2));
+        $add('Berat & Material', 'Luas papan per order (m²)', $num($calc['target_area_m2'] ?? 0, 2));
+        $add('Berat & Material', 'Luas bahan per order (m²)', $num($calc['material_area_m2'] ?? $calc['target_area_m2'] ?? 0, 2));
+
+        $add('Struktur HPP', 'Kertas core', $rp($cost['cost_core_paper'] ?? 0));
+        $add('Struktur HPP', 'Kertas skin', $rp($cost['cost_liner_paper'] ?? 0));
+        $add('Struktur HPP', 'Lem', $rp($cost['cost_glue'] ?? 0));
+        $add('Struktur HPP', 'Tenaga kerja langsung', $rp($cost['cost_direct_labor'] ?? 0));
+        $add('Struktur HPP', 'OPEX mesin', $rp($cost['cost_opex_machine'] ?? 0));
+        $add('Struktur HPP', 'Packing palet + overhead', $rp(($cost['cost_pallet'] ?? 0) + ($cost['cost_indirect_opex'] ?? 0)));
+        $add('Struktur HPP', 'Subtotal OPEX', $rp($cost['total_opex'] ?? 0));
+        $add('Struktur HPP', 'CAPEX / depresiasi mesin', $rp($cost['total_capex'] ?? 0));
+        $add('Struktur HPP', 'TOTAL HPP', $rp($cost['total_hpp'] ?? 0));
+
+        $add('Kapasitas & Lead Time', 'Total lead time (jam)', $num($calc['total_lead_hours'] ?? 0, 2));
+        $add('Kapasitas & Lead Time', 'Estimasi hari kerja', $num($calc['lead_days'] ?? 0, 0));
+        $add('Kapasitas & Lead Time', 'Total SDM', $num($calc['total_sdm'] ?? 0, 0));
+        $add('Kapasitas & Lead Time', 'Total man-hours', $num($calc['total_man_hours'] ?? 0, 2));
+        $add('Kapasitas & Lead Time', 'Jumlah layer', $num($calc['layers_rounded'] ?? 0, 0));
+        $add('Kapasitas & Lead Time', 'Status palet', (string) ($calc['pallet_status'] ?? '—'));
+        $add('Kapasitas & Lead Time', 'Lebar jadi ECK W_out (mm)', $num($calc['geometry']['width_out_mm'] ?? 0, 2));
+        $add('Kapasitas & Lead Time', 'Susut ekspansi (%)', $num($calc['geometry']['shrink_pct'] ?? 0, 1));
+        $add('Kapasitas & Lead Time', 'Berat total order (kg)', $num($calc['total_net_fg_kg'] ?? 0, 2));
+
+        return [$headings, $rows];
     }
 }

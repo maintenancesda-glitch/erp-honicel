@@ -21,9 +21,17 @@
                         Simulasi tidak mengubah master lini produksi.
                     </p>
                 </div>
-                <x-filament::button wire:click="resetParams" size="sm" color="gray" icon="heroicon-o-arrow-path">
-                    Kembalikan ke angka master
-                </x-filament::button>
+                <div class="flex flex-wrap gap-2">
+                    <x-filament::button wire:click="exportExcel" size="sm" color="gray" icon="heroicon-o-arrow-down-tray">
+                        Excel
+                    </x-filament::button>
+                    <x-filament::button wire:click="exportPdf" size="sm" color="gray" icon="heroicon-o-document-arrow-down">
+                        PDF
+                    </x-filament::button>
+                    <x-filament::button wire:click="resetParams" size="sm" color="gray" icon="heroicon-o-arrow-path">
+                        Kembalikan ke angka master
+                    </x-filament::button>
+                </div>
             </div>
         </div>
 

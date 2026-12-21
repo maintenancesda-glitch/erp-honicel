@@ -11,6 +11,21 @@
 
 <x-filament-panels::page>
     <div class="mx-auto w-full min-w-0 max-w-[1600px] space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+            <p class="max-w-3xl text-xs text-gray-500 dark:text-gray-400">
+                Simpan hasil packing palet, mesin siku &amp; slitting, serta optimizer lebar roll
+                beserta parameter yang sedang aktif (angkanya sama dengan kalkulator HPP saat SPK dibuat).
+            </p>
+            <div class="flex gap-2">
+                <x-filament::button wire:click="exportExcel" size="sm" color="gray" icon="heroicon-o-arrow-down-tray">
+                    Excel
+                </x-filament::button>
+                <x-filament::button wire:click="exportPdf" size="sm" color="gray" icon="heroicon-o-document-arrow-down">
+                    PDF
+                </x-filament::button>
+            </div>
+        </div>
+
         {{-- 1. PACKING PALET --}}
         <x-filament::section heading="Kalkulator Packing Palet Standar (1200 × 1000 × 1000 mm)"
                              description="Hitung isi per palet, jumlah palet, dan sisa unit. Produk yang lebih besar dari lantai palet memakai batas tinggi 1000 mm; Honeycomb ECK dibatasi 800 mm.">

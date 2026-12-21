@@ -9,7 +9,7 @@
     <div class="muted" style="margin-bottom: 6px;">{{ $filters }}</div>
 
     @if (empty($rows))
-        <p class="muted">Belum ada laporan produksi yang diposting pada periode dan filter ini.</p>
+        <p class="muted">Belum ada data untuk ditampilkan pada periode dan filter ini.</p>
     @else
         <table class="data">
             <thead>
@@ -36,9 +36,7 @@
             <tr>
                 <td class="notes-title">Catatan</td>
                 <td>
-                    Hanya laporan produksi berstatus Diposting yang dihitung.
-                    Angka OEE: Availability = waktu jalan ÷ 480 menit, Performance = hasil aktual ÷
-                    (kecepatan standar × waktu jalan), Quality = FG ÷ (FG + reject).
+                    {{ $notes ?? 'Hanya laporan produksi berstatus Diposting yang dihitung. Angka OEE: Availability = waktu jalan ÷ 480 menit, Performance = hasil aktual ÷ (kecepatan standar × waktu jalan), Quality = FG ÷ (FG + reject).' }}
                 </td>
             </tr>
         </table>

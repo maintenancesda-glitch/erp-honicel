@@ -3,11 +3,14 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\DescribesProductionLog;
+use App\Filament\Concerns\ExportsReportTables;
+use App\Filament\Concerns\HasNoPeriodFilter;
 use App\Filament\Concerns\HasReportAccess;
 use App\Models\ProductionLog;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Pencarian lintas batch untuk menelusuri komplain customer.
@@ -24,6 +27,8 @@ use Illuminate\Support\Collection;
 class Traceability extends Page
 {
     use DescribesProductionLog;
+    use ExportsReportTables;
+    use HasNoPeriodFilter;
     use HasReportAccess;
 
     protected static ?string $navigationIcon = 'heroicon-o-magnifying-glass-circle';
@@ -202,5 +207,82 @@ class Traceability extends Page
             ->pluck('total', 'work_order_id')
             ->map(fn ($total) => (int) $total)
             ->all();
+    }
+
+    /** Unduh batch yang sedang dicari beserta rantai pesanannya. */
+    public function exportExcel(): BinaryFileResponse
+    {
+        [$headings, $rows] = $this->exportTable();
+
+        return $this->downloadExcel('Lacak Batch & Traceability', $headings, $rows, $this->exportFilename('traceability'));
+    }
+
+    public function exportPdf(): BinaryFileResponse
+    {
+        [$headings, $rows] = $this->exportTable();
+
+        return $this->downloadPdf(
+            'Lacak Batch & Traceability',
+            $headings,
+            $rows,
+            $this->exportFilename('traceability'),
+            'Laporan draft ikut ditampilkan karena sudah dipakai di lantai produksi. Maksimal '
+                .self::RESULT_LIMIT.' batch per ekspor; rantai yang tersedia: batch → SPK → pesanan → customer → material.',
+        );
+    }
+
+    /**
+     * Kepala PDF memakai kata kunci pencarian, bukan periode tanggal,
+     * karena halaman ini menyaring data lewat kotak pencarian.
+     */
+    protected function exportFilterSummary(): string
+    {
+        $term = trim($this->query);
+
+        return $term === '' ? 'Belum ada kata kunci (tidak ada hasil)' : 'Kata kunci: '.$term;
+    }
+
+    /** @return array{0: array<int, string>, 1: array<int, array<int, mixed>>} */
+    protected function exportTable(): array
+    {
+        $headings = [
+            'Tanggal', 'Shift', 'Status', 'Batch', 'SPK', 'Mesin', 'Lini', 'Customer', 'Pesanan',
+            'PO Customer', 'Spesifikasi', 'Material', 'Leader', 'SDM', 'Hasil', 'Satuan', 'FG (kg)',
+            'Waste (kg)', 'Kendala', 'Catatan kendala',
+        ];
+
+        $num = fn ($value) => number_format((float) $value, 0, ',', '.');
+        $kg = fn ($value) => number_format((float) $value, 2, ',', '.');
+
+        $rows = collect($this->results)->map(function (array $row) use ($num, $kg) {
+            $materials = collect($row['materials'])
+                ->map(fn ($name, string $role) => $role.': '.$name)
+                ->implode(' • ');
+
+            return [
+                $row['log_date']?->format('d/m/Y') ?? '—',
+                str_replace('_', ' ', (string) $row['shift']),
+                $row['status'] === 'POSTED' ? 'Diposting' : 'Draft',
+                $row['batch_number'] ?: 'Batch belum bernomor',
+                $row['work_order'] ?: 'Tanpa SPK',
+                $row['machine_name'] ?: '—',
+                $row['line_name'] ?: 'Lini tidak dikenal',
+                $row['customer'] ?: 'Tanpa customer',
+                $row['sales_order'] ?: 'Tanpa pesanan',
+                $row['customer_po'] ?: '—',
+                $row['spec'],
+                $materials !== '' ? $materials : '—',
+                $row['leader_name'] ?: '—',
+                $row['sdm'] !== null ? $num($row['sdm']).' org' : 'Tidak diisi',
+                $num($row['good_qty']),
+                $row['unit'] ?: 'PCS',
+                $kg($row['fg_kg']),
+                $kg($row['waste_kg']),
+                $row['downtime_category'] ?: 'Tanpa kendala tercatat',
+                $row['issue_notes'] ?: '—',
+            ];
+        })->all();
+
+        return [$headings, $rows];
     }
 }

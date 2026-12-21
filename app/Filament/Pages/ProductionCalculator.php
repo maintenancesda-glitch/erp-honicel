@@ -2,9 +2,12 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\ExportsReportTables;
+use App\Filament\Concerns\HasNoPeriodFilter;
 use App\Filament\Concerns\HasReportAccess;
 use App\Services\HoneycombCalculatorService;
 use Filament\Pages\Page;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Kalkulator produksi pelengkap modul Manager (P4):
@@ -19,6 +22,8 @@ use Filament\Pages\Page;
  */
 class ProductionCalculator extends Page
 {
+    use ExportsReportTables;
+    use HasNoPeriodFilter;
     use HasReportAccess;
 
     protected static ?string $navigationIcon = 'heroicon-o-beaker';
@@ -326,5 +331,115 @@ class ProductionCalculator extends Page
         $volumeM3 = ($length / 1000) * ($width / 1000) * ($thickness / 1000) * $qty;
 
         return ['rows' => $rows, 'best' => $best, 'volume_m3' => $volumeM3];
+    }
+
+    /** Unduh hasil ketiga kalkulator (palet, siku, optimizer) memakai input halaman saat ini. */
+    public function exportExcel(): BinaryFileResponse
+    {
+        [$headings, $rows] = $this->exportTable();
+
+        return $this->downloadExcel('Kalkulator Produksi', $headings, $rows, $this->exportFilename('kalkulator-produksi'));
+    }
+
+    public function exportPdf(): BinaryFileResponse
+    {
+        [$headings, $rows] = $this->exportTable();
+
+        return $this->downloadPdf(
+            'Kalkulator Produksi',
+            $headings,
+            $rows,
+            $this->exportFilename('kalkulator-produksi'),
+            'Simulasi memakai parameter packing palet, siku, dan optimizer yang sedang aktif di halaman. Rumus sama dengan kalkulator HPP sehingga angkanya sama dengan saat SPK dibuat; data master tidak diubah.',
+        );
+    }
+
+    /** @return array{0: array<int, string>, 1: array<int, array<int, mixed>>} */
+    protected function exportTable(): array
+    {
+        $headings = ['Bagian', 'Item', 'Nilai'];
+
+        $pallet = $this->palletResult;
+        $siku = $this->sikuResult;
+        $opt = $this->optimizerResult;
+
+        $num = fn ($value, int $decimals = 0) => number_format((float) $value, $decimals, ',', '.');
+        $dec = fn ($value, int $decimals = 1) => number_format((float) $value, $decimals, ',', '.');
+
+        $rows = [];
+        $add = function (string $bagian, string $item, string $nilai) use (&$rows) {
+            $rows[] = [$bagian, $item, $nilai];
+        };
+
+        // 1. Packing palet.
+        $add('Packing Palet', 'Jenis produk', (string) ($pallet['type_label'] ?? $this->palletType));
+        $add('Packing Palet', 'Jumlah order', $num($pallet['qty'] ?? 0).' '.($pallet['unit_label'] ?? ''));
+        $add('Packing Palet', 'Ukuran (P × L × T mm)',
+            $num($this->palletLength, 0).' × '.$num($this->palletWidth, 0).' × '.$num($this->palletThickness, 1));
+        $add('Packing Palet', 'Status palet & sisa', (string) ($pallet['status'] ?? '—'));
+        $add('Packing Palet', 'Total palet disiapkan', $num($pallet['total_pallets'] ?? 0));
+        $add('Packing Palet', 'Isi maksimal per palet',
+            $num($pallet['max_per_pallet'] ?? 0).' '.($pallet['unit_label'] ?? '')
+            .' ('.($pallet['columns_per_layer'] ?? 0).' kolom × '.($pallet['max_layers'] ?? 0).' tumpuk)');
+        $add('Packing Palet', 'Tinggi tumpukan aktual',
+            $dec($pallet['height_actual_mm'] ?? 0).' / '.($pallet['max_height_mm'] ?? 0).' mm');
+        $add('Packing Palet', 'Palet penuh', $num($pallet['full_pallets'] ?? 0));
+        $add('Packing Palet', 'Sisa unit', $num($pallet['remaining_units'] ?? 0).' '.($pallet['unit_label'] ?? ''));
+        $add('Packing Palet', 'Standar palet', (string) ($pallet['pallet_size'] ?? '—'));
+        $add('Packing Palet', 'Mode', ! empty($pallet['is_oversize']) ? 'Oversize (batas tinggi)' : 'Muat di 1200 × 1000 mm');
+
+        // 2. Mesin siku & slitting.
+        $add('Siku & Slitting', 'Sisi A × Sisi B (mm)',
+            $num($this->sikuSideA, 0).' × '.$num($this->sikuSideB, 0));
+        $add('Siku & Slitting', 'Panjang siku / target order',
+            $num($this->sikuLength, 0).' mm — '.($num($this->sikuQty, 0)).' pcs');
+        $add('Siku & Slitting', 'Kertas chip / linear',
+            (string) $this->sikuChipPaper.' / '.(string) $this->sikuLinearPaper);
+        $add('Siku & Slitting', 'Jumlah lapisan chip', $num($siku['plies'] ?? 0));
+        $add('Siku & Slitting', 'Lebar slit chip (mm)', $dec($siku['chip_mm'] ?? 0, 1));
+        $add('Siku & Slitting', 'Lebar slit linear (mm)', $dec($siku['linear_mm'] ?? 0, 1));
+        $add('Siku & Slitting', 'Estimasi tebal siku (mm)', $dec($siku['thickness_mm'] ?? 0, 2));
+        $add('Siku & Slitting', 'Kebutuhan chip / linear / lem (kg)',
+            $num($siku['chip_kg'] ?? 0).' / '.($num($siku['skin_kg'] ?? 0)).' / '.($num($siku['glue_kg'] ?? 0)));
+        $add('Siku & Slitting', 'Lari total (m)', $num($siku['length_m'] ?? 0));
+        $add('Siku & Slitting', 'Lead time (jam / hari)',
+            $dec($siku['hours'] ?? 0).' jam'.($siku['days'] === null ? '' : ' ≈ '.$dec($siku['days'], 2).' hari'));
+        $add('Siku & Slitting', 'Line / efisiensi / jam kerja',
+            ($siku['lines'] ?? 0).' line • '.($num($siku['eff'] ?? 0)).'% • '.($num($siku['hours_per_day'] ?? 0)).' jam/hari');
+        $add('Siku & Slitting', 'Potong roll jumbo '.$num($siku['jumbo_mm'] ?? 0).' mm — chip',
+            ($siku['chip_cuts_per_jumbo'] ?? 0).' roll/jumbo (trim '.($dec($siku['chip_trim_mm'] ?? 0)).' mm)');
+        $add('Siku & Slitting', 'Potong roll jumbo '.$num($siku['jumbo_mm'] ?? 0).' mm — linear',
+            ($siku['linear_cuts_per_jumbo'] ?? 0).' roll/jumbo (trim '.($dec($siku['linear_trim_mm'] ?? 0)).' mm)');
+
+        // 3. Optimizer lebar roll.
+        $add('Optimizer Roll', 'Ukuran papan (P × L × T mm)',
+            $num($this->optLength, 0).' × '.($num($this->optWidth, 0)).' × '.($num($this->optThickness, 1)));
+        $add('Optimizer Roll', 'Qty order / kode cell / kertas core',
+            $num($this->optQty, 0).' pcs • '.(string) $this->optCell.' • '.(string) $this->optCorePaper);
+        $add('Optimizer Roll', 'Volume blok (4D)', $dec($opt['volume_m3'] ?? 0, 2).' m³');
+
+        if (($opt['best'] ?? null) !== null) {
+            $best = $opt['best'];
+            $add('Optimizer Roll', 'Rekomendasi lebar roll',
+                $num($best['roll_mm']).' mm → '.($num($best['lanes'])).' jalur '.($best['orientation'])
+                .' • efisiensi '.($dec($best['eff_pct'])).'% • trim '.($dec($best['trim_mm'] ?? 0)).' mm');
+        } else {
+            $add('Optimizer Roll', 'Rekomendasi lebar roll', 'Tidak ada roll standar yang muat');
+        }
+
+        foreach ($opt['rows'] ?? [] as $row) {
+            $nilai = $row['lanes'] <= 0
+                ? 'Tidak muat'
+                : ($num($row['lanes'])).' jalur '.($row['orientation'])
+                    .' • ekspansi '.($dec($row['width_out_mm'])).' mm'
+                    .' • susut '.($dec($row['shrink_pct'], 2)).'%'
+                    .' • trim '.($row['trim_mm'] === null ? '—' : $dec($row['trim_mm']).' mm ('.$dec($row['trim_pct'] ?? 0).'%)')
+                    .' • efisiensi '.($dec($row['eff_pct'])).'%'
+                    .' • '.($dec($row['lead_hours'])).' jam';
+
+            $add('Optimizer Roll', 'Roll '.$num($row['roll_mm']).' mm', $nilai);
+        }
+
+        return [$headings, $rows];
     }
 }
