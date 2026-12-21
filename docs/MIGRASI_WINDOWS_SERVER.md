@@ -28,6 +28,7 @@ Skrip yang sudah tersedia di folder `scripts/`:
 
 | Skrip | Fungsi |
 |---|---|
+| `setup-server-baru.cmd` | **Setup satu kali klik** di komputer BARU: Apache + PHP + service + tunnel (lihat `docs/SETUP_SERVER_BARU.md`) |
 | `start-erp-server.cmd` | Menjalankan `artisan serve` di 127.0.0.1:8000 |
 | `start-erp-tunnel.cmd` | Menjalankan tunnel `erp-baru` |
 | `start-erp-all.cmd` | Menjalankan keduanya (untuk uji manual) |
@@ -43,6 +44,12 @@ Skrip yang sudah tersedia di folder `scripts/`:
 ---
 
 ## 2. Prasyarat di Server Baru
+
+> **Cara cepat:** semua langkah instalasi di bagian ini (PHP, Apache, ekstensi,
+> service, tunnel) bisa dikerjakan **satu kali klik** dengan
+> `scripts\setup-server-baru.cmd` (klik kanan → Run as administrator).
+> Petunjuk lengkapnya di **`docs/SETUP_SERVER_BARU.md`**. Tabel di bawah tetap
+> berguna sebagai acuan manual / troubleshooting.
 
 | Komponen | Versi | Catatan |
 |---|---|---|
