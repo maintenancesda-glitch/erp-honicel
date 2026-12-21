@@ -10,9 +10,11 @@ use Filament\Widgets\TableWidget;
 /** Widget: Peringatan Stok Minimum - Material yang dekat dengan batas min_stock */
 class StockAlertWidget extends TableWidget
 {
+    protected static bool $isDiscovered = false;
+
     protected static ?string $heading = 'Peringatan Stok Minimum';
 
-    protected int | string | array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 'full';
 
     public function table(Table $table): Table
     {

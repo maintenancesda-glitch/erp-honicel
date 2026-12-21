@@ -10,9 +10,11 @@ use Filament\Widgets\TableWidget;
 /** Widget: Level Stok Material Baku */
 class MaterialStockLevelWidget extends TableWidget
 {
+    protected static bool $isDiscovered = false;
+
     protected static ?string $heading = 'Stok Material';
 
-    protected int | string | array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 'full';
 
     public function table(Table $table): Table
     {
@@ -39,8 +41,9 @@ class MaterialStockLevelWidget extends TableWidget
                     ->state(function (Material $record): ?string {
                         $remaining = max($record->min_stock - $record->stockWeightKg(), 0);
                         if ($remaining > 0) {
-                            return 'Butuh ' . number_format($remaining, 2, ',', '.') . ' kg lagi';
+                            return 'Butuh '.number_format($remaining, 2, ',', '.').' kg lagi';
                         }
+
                         return 'Sudah melebihi minimum';
                     }),
                 TextColumn::make('unit.name')

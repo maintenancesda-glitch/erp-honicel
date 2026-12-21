@@ -8,9 +8,20 @@
 
 <x-filament-panels::page>
     <div class="mx-auto flex max-w-[1600px] flex-col gap-4">
-        <div class="rounded-xl border border-gray-200 bg-white p-4 text-xs text-gray-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
-            Stok dihitung otomatis dari laporan produksi berstatus <strong>Diposting</strong>.
-            SKU dan deskripsi mengikuti spesifikasi pada laporan (ukuran, cell, tebal), bukan master produk.
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="rounded-xl border border-gray-200 bg-white p-4 text-xs text-gray-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
+                Stok dihitung otomatis dari laporan produksi berstatus <strong>Diposting</strong>, lalu
+                <strong>dikurangi pengiriman Surat Jalan</strong> (dialokasikan per kategori produk).
+                SKU dan deskripsi mengikuti spesifikasi pada laporan (ukuran, cell, tebal), bukan master produk.
+            </div>
+            <div class="flex gap-2">
+                <x-filament::button wire:click="exportExcel" size="sm" color="gray" icon="heroicon-o-arrow-down-tray">
+                    Excel
+                </x-filament::button>
+                <x-filament::button wire:click="exportPdf" size="sm" color="gray" icon="heroicon-o-document-arrow-down">
+                    PDF
+                </x-filament::button>
+            </div>
         </div>
 
         @if ($rows->isEmpty())

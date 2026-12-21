@@ -2,9 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\DeliveryOrderItem;
 use App\Models\ProductionLog;
+use App\Models\SalesOrderItem;
 use Carbon\CarbonImmutable;
+use Filament\Notifications\Notification;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Stok barang jadi dihitung langsung dari laporan produksi berstatus POSTED.
@@ -68,6 +72,121 @@ class FinishedGoodsStockService
     }
 
     /**
+     * Stok netto: `rows()` sudah dikurangi pengiriman Surat Jalan.
+     *
+     * Halaman ini menampilkan stok per spesifikasi hasil produksi, sedangkan
+     * pengiriman tidak punya kunci ke spesifikasi tersebut — jadi pengiriman
+     * dialokasikan per kategori produk secara proporsional. Katagorinya
+     * diambil dari item Sales Order (`sales_order_items.product_category`)
+     * yang mewarisi kategori produk dari Quotation, bukan dari master
+     * produk yang sudah tidak terpakai.
+     *
+     * @return Collection<int, array>
+     */
+    public function netRows(?CarbonImmutable $start = null, ?CarbonImmutable $end = null): Collection
+    {
+        $rows = $this->rows($start, $end);
+
+        if ($rows->isEmpty()) {
+            return $rows;
+        }
+
+        $shipped = $this->shippedByCategory($start, $end);
+
+        if ($shipped->isEmpty()) {
+            return $rows;
+        }
+
+        $produced = $rows->groupBy('category')->map(fn (Collection $items): array => [
+            'qty' => (float) $items->sum('qty'),
+            'weight_kg' => (float) $items->sum('weight_kg'),
+            'units' => $items->pluck('unit')->map(fn ($unit) => strtoupper((string) $unit))->unique()->values()->all(),
+        ]);
+
+        $ratios = [];
+
+        foreach ($shipped as $category => $ship) {
+            $fg = $produced->get($category);
+
+            if (! $fg || $fg['qty'] <= 0) {
+                continue;
+            }
+
+            $ratio = 0.0;
+
+            if ($fg['weight_kg'] > 0 && $ship['weight_kg'] > 0) {
+                // Berat selalu sebandung (kg) meski satuan jumlahnya beda
+                // (mis. Layer vs M2 pada kategori Core).
+                $ratio = $ship['weight_kg'] / $fg['weight_kg'];
+            } elseif ($ship['qty'] > 0 && $fg['units'] === [$ship['unit']]) {
+                // Satuan produksi dan produk sama, jumlahnya boleh langsung.
+                $ratio = $ship['qty'] / $fg['qty'];
+            }
+
+            if ($ratio > 0) {
+                $ratios[$category] = min(1.0, $ratio);
+            }
+        }
+
+        if ($ratios === []) {
+            return $rows;
+        }
+
+        return $rows->map(function (array $row) use ($ratios): array {
+            $ratio = $ratios[$row['category']] ?? 0.0;
+
+            if ($ratio <= 0) {
+                return $row;
+            }
+
+            $row['qty'] = round(max(0.0, $row['qty'] * (1 - $ratio)), 4);
+            $row['weight_kg'] = round(max(0.0, $row['weight_kg'] * (1 - $ratio)), 4);
+            $row['shipped_ratio'] = $ratio;
+
+            return $row;
+        })->values();
+    }
+
+    /**
+     * Total pengiriman (ledger OUT produk) per kategori produk master.
+     *
+    /**
+     * Total pengiriman per kategori produk: Surat Jalan berstatus terkirim,
+     * kategorinya diambil dari item Sales Order (warisan dari Quotation).
+     *
+     * @return Collection<string, array{qty:float, weight_kg:float, unit:?string}>
+     */
+    public function shippedByCategory(?CarbonImmutable $start = null, ?CarbonImmutable $end = null): Collection
+    {
+        $rows = DeliveryOrderItem::query()
+            ->join('delivery_orders', 'delivery_orders.id', '=', 'delivery_order_items.delivery_order_id')
+            ->join('sales_order_items', 'sales_order_items.id', '=', 'delivery_order_items.sales_order_item_id')
+            ->whereIn('delivery_orders.status', ['SHIPPED', 'DELIVERED'])
+            ->when($start && $end, fn ($query) => $query->whereBetween('delivery_order_items.created_at', [
+                $start->toDateTimeString(),
+                $end->copy()->endOfDay()->toDateTimeString(),
+            ]))
+            ->groupBy('sales_order_items.product_category')
+            ->selectRaw(
+                'sales_order_items.product_category as category, '
+                .'SUM(delivery_order_items.quantity) as qty, '
+                .'SUM(delivery_order_items.weight_kg) as weight_kg, '
+                .'CASE WHEN COUNT(DISTINCT sales_order_items.unit) = 1 '
+                .'THEN MAX(sales_order_items.unit) ELSE NULL END as unit'
+            )
+            ->get();
+
+        return $rows
+            ->filter(fn (object $row) => filled($row->category))
+            ->keyBy('category')
+            ->map(fn (object $row): array => [
+                'qty' => (float) $row->qty,
+                'weight_kg' => (float) $row->weight_kg,
+                'unit' => $row->unit !== null ? strtoupper((string) $row->unit) : null,
+            ]);
+    }
+
+    /**
      * Baris stok yang dihasilkan satu laporan produksi (satu batch).
      * Dipakai halaman detail batch agar SKU-nya sama persis dengan halaman stok.
      *
@@ -76,6 +195,133 @@ class FinishedGoodsStockService
     public function rowsFor(ProductionLog $log): Collection
     {
         return collect($this->expand($log, app(OeeService::class)));
+    }
+
+    /**
+     * Tolak penyimpanan Surat Jalan bila pengiriman melebihi stok produksi.
+     *
+     * Aturan ketat: total pengiriman per kategori — semua Surat Jalan
+     * terkirim (SHIPPED/DELIVERED) ditambah DO yang sedang disimpan — tidak
+     * boleh melebihi produksi tercatat. Notification ditampilkan agar pesan
+     * pasti terlihat, lalu ValidationException dilempar agar record tidak
+     * tersimpan dan modal tetap terbuka dengan error.
+     *
+     * @param  array<int, array<string, mixed>>  $items  State form item Surat Jalan.
+     * @param  string  $errorKey  Path error di form action (mis. mountedActionsData.0.items).
+     */
+    public function assertShipmentWithinStock(array $items, string $errorKey = 'items'): void
+    {
+        $errors = $this->shipmentStockErrors($items, $errorKey);
+
+        if ($errors === []) {
+            return;
+        }
+
+        Notification::make()
+            ->title('Stok barang jadi tidak mencukupi')
+            ->body(implode(' ', $errors))
+            ->danger()
+            ->send();
+
+        throw ValidationException::withMessages($errors);
+    }
+
+    /**
+     * Pesan error per field bila stok kategori tidak mencukupi.
+     * Kosong jika lolos.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<string, string>
+     */
+    public function shipmentStockErrors(array $items, string $errorKey = 'items'): array
+    {
+        $rows = collect($items)
+            ->filter(fn (array $item) => filled($item['sales_order_item_id'] ?? null))
+            ->values();
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $itemIds = $rows->pluck('sales_order_item_id')->map(fn ($id) => (int) $id);
+        $salesItems = SalesOrderItem::query()->whereIn('id', $itemIds)->get(['id', 'product_category', 'unit']);
+
+        if ($salesItems->isEmpty()) {
+            return [$errorKey => 'Item Surat Jalan tidak terhubung ke Sales Order yang valid.'];
+        }
+
+        $categoryOf = $salesItems->pluck('product_category', 'id');
+        $unitOf = $salesItems->pluck('unit', 'id');
+        $grouped = [];
+
+        foreach ($rows as $item) {
+            $id = (int) $item['sales_order_item_id'];
+            $category = $categoryOf[$id] ?? null;
+
+            if (blank($category)) {
+                return [$errorKey => 'Item Surat Jalan tidak terhubung ke kategori produk.'];
+            }
+
+            $grouped[$category]['qty'] = ($grouped[$category]['qty'] ?? 0.0) + (float) ($item['quantity'] ?? 0);
+            $grouped[$category]['weight_kg'] = ($grouped[$category]['weight_kg'] ?? 0.0) + (float) ($item['weight_kg'] ?? 0);
+            $grouped[$category]['units'][] = strtoupper((string) ($unitOf[$id] ?? ''));
+        }
+
+        $produced = $this->rows()->groupBy('category');
+        $shipped = $this->shippedByCategory();
+        $tolerance = 0.0001;
+        $errors = [];
+
+        foreach ($grouped as $category => $incoming) {
+            $stock = $produced->get($category);
+
+            if ($stock === null) {
+                $errors[$errorKey] = "Tidak dapat mengirim kategori {$category}: "
+                    .'belum ada laporan produksi tercatat untuk kategori ini.';
+
+                continue;
+            }
+
+            $sent = $shipped->get($category) ?? ['qty' => 0.0, 'weight_kg' => 0.0];
+            $producedQty = (float) $stock->sum('qty');
+            $producedKg = (float) $stock->sum('weight_kg');
+            $totalQty = (float) $sent['qty'] + $incoming['qty'];
+            $totalKg = (float) $sent['weight_kg'] + $incoming['weight_kg'];
+            $producedUnits = $stock->pluck('unit')->map(fn ($unit) => strtoupper((string) $unit))->unique()->values();
+            $incomingUnits = collect($incoming['units'])->unique()->values();
+
+            // Qty langsung dibandingkan bila satuan produksi dan kirim sama;
+            // selain itu berat (kg) selalu sebanding lintas satuan.
+            $compareByQty = $producedUnits->count() === 1
+                && $incomingUnits->count() === 1
+                && $producedUnits->first() === $incomingUnits->first();
+
+            if ($compareByQty) {
+                if ($totalQty > $producedQty + $tolerance) {
+                    $errors[$errorKey] = sprintf(
+                        'Pengiriman melebihi stok produksi: kategori %s total %s %s (termasuk Surat Jalan ini), produksi tercatat hanya %s %s.',
+                        $category,
+                        $this->fmt($totalQty),
+                        $incomingUnits->first(),
+                        $this->fmt($producedQty),
+                        $producedUnits->first(),
+                    );
+                }
+
+                continue;
+            }
+
+            if ($totalKg > $producedKg + $tolerance) {
+                $errors[$errorKey] = sprintf(
+                    'Pengiriman melebihi stok produksi: kategori %s total %s kg (termasuk Surat Jalan ini), produksi tercatat hanya %s kg.',
+                    $category,
+                    $this->fmt($totalKg),
+                    $this->fmt($producedKg),
+                );
+            }
+        }
+
+        return $errors;
     }
 
     /**

@@ -9,7 +9,7 @@
         <div>
             <h3 class="text-base font-bold text-gray-900 dark:text-white">Stok Barang Jadi (FG)</h3>
             <p class="text-xs text-gray-500 dark:text-gray-400">
-                Dihitung dari laporan produksi yang diposting &bull; {{ $rows->count() }} SKU
+                Dihitung dari laporan produksi yang diposting, dikurangi pengiriman Surat Jalan &bull; {{ $rows->count() }} SKU
             </p>
         </div>
         <a href="{{ $this->stockUrl }}"

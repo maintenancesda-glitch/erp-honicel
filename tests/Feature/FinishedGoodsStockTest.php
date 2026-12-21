@@ -3,8 +3,13 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\FinishedGoodsStock;
+use App\Filament\Resources\ProductionLogResource\Pages\ManageProductionLogs;
+use App\Filament\Widgets\FgStockLevelWidget;
+use App\Models\Customer;
+use App\Models\DeliveryOrder;
 use App\Models\ProductionLine;
 use App\Models\ProductionLog;
+use App\Models\SalesOrder;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\FinishedGoodsStockService;
@@ -105,7 +110,7 @@ class FinishedGoodsStockTest extends TestCase
             'thickness_mm' => 20,
         ]);
 
-        Livewire::test(\App\Filament\Widgets\FgStockLevelWidget::class)
+        Livewire::test(FgStockLevelWidget::class)
             ->assertOk()
             ->assertSee('BOARD-2000X1000X20-C15')
             ->assertSee('Honeycomb Board 2000 × 1000 × 20 mm (Cell 15 mm)', escape: false);
@@ -120,11 +125,155 @@ class FinishedGoodsStockTest extends TestCase
             'thickness_mm' => 20,
         ]);
 
-        Livewire::test(\App\Filament\Resources\ProductionLogResource\Pages\ManageProductionLogs::class)
+        Livewire::test(ManageProductionLogs::class)
             ->assertTableActionVisible('view', $log)
             ->assertTableActionHidden('edit', $log)
             ->callTableAction('view', $log)
             ->assertOk()
             ->assertHasNoTableActionErrors();
+    }
+
+    /**
+     * Buat Surat Jalan berstatus terkirim untuk satu item SO — kategori
+     * produknya diwarisi dari Quotation lewat `sales_order_items.product_category`.
+     */
+    private function shipItem(string $category, float $quantity, float $weightKg, string $unit = 'PCS'): void
+    {
+        $customer = Customer::firstOrFail();
+
+        $order = SalesOrder::create([
+            'number' => 'SO/TEST/'.uniqid(),
+            'customer_id' => $customer->id,
+            'order_date' => now()->toDateString(),
+            'status' => 'CONFIRMED',
+            'total' => 0,
+            'created_by' => auth()->id(),
+        ]);
+
+        $item = $order->items()->create([
+            'description' => 'Item test '.$category,
+            'product_category' => $category,
+            'length_mm' => 2000,
+            'width_mm' => 1000,
+            'thickness_mm' => 20,
+            'quantity' => $quantity,
+            'unit' => $unit,
+            'unit_price' => 0,
+            'subtotal' => 0,
+        ]);
+
+        $delivery = DeliveryOrder::create([
+            'number' => 'DO/TEST/'.uniqid(),
+            'sales_order_id' => $order->id,
+            'customer_id' => $customer->id,
+            'delivery_date' => now()->toDateString(),
+            'status' => 'SHIPPED',
+        ]);
+
+        $delivery->items()->create([
+            'sales_order_item_id' => $item->id,
+            'description' => $item->description,
+            'quantity' => $quantity,
+            'weight_kg' => $weightKg,
+        ]);
+    }
+
+    public function test_pengiriman_sj_mengurangi_stok_barang_jadi(): void
+    {
+        $this->postedLog([
+            'cell_mm' => 15,
+            'length_mm' => 2000,
+            'width_mm' => 1000,
+            'thickness_mm' => 20,
+        ], 600);
+
+        $service = app(FinishedGoodsStockService::class);
+
+        // Kirim 250 kg pada kategori BOARD (kategori dari Quotation/SO).
+        $this->shipItem('BOARD', 100, 250.0);
+
+        $bruto = $service->rows()->first();
+        $netto = $service->netRows()->first();
+
+        $this->assertEquals(600, $bruto['qty'], 'Rows bruto tidak boleh berubah oleh pengiriman.');
+
+        // Rasio pengiriman = 250 / 1510 kg -> qty netto 600 × (1 − 0,1656) ≈ 500,66.
+        $this->assertEqualsWithDelta(600 * (1 - 250 / 1510), $netto['qty'], 0.01);
+        $this->assertEqualsWithDelta(1510 - 250, $netto['weight_kg'], 0.01);
+        $this->assertSame('PCS', $service->shippedByCategory()->get('BOARD')['unit']);
+
+        // Halaman & widget memakai angka netto.
+        Livewire::test(FinishedGoodsStock::class)
+            ->assertOk()
+            ->assertSee('BOARD-2000X1000X20-C15');
+    }
+
+    public function test_pengiriman_pada_kategori_lain_tidak_mengurangi_kategori_lain(): void
+    {
+        $this->postedLog([
+            'cell_mm' => 15,
+            'length_mm' => 2000,
+            'width_mm' => 1000,
+            'thickness_mm' => 20,
+        ], 600);
+
+        $this->shipItem('EDGE_PROTECTOR', 5, 50.0);
+
+        $service = app(FinishedGoodsStockService::class);
+
+        $this->assertEquals(600, $service->netRows()->first()['qty']);
+        $this->assertNotEmpty($service->shippedByCategory()->get('EDGE_PROTECTOR'));
+        $this->assertNull($service->shippedByCategory()->get('BOARD'));
+    }
+
+    public function test_surat_jalan_draft_belum_mengurangi_stok(): void
+    {
+        $this->postedLog([
+            'cell_mm' => 15,
+            'length_mm' => 2000,
+            'width_mm' => 1000,
+            'thickness_mm' => 20,
+        ], 600);
+
+        $customer = Customer::firstOrFail();
+        $order = SalesOrder::create([
+            'number' => 'SO/TEST/'.uniqid(),
+            'customer_id' => $customer->id,
+            'order_date' => now()->toDateString(),
+            'status' => 'CONFIRMED',
+            'total' => 0,
+            'created_by' => auth()->id(),
+        ]);
+        $item = $order->items()->create([
+            'description' => 'Item draft',
+            'product_category' => 'BOARD',
+            'length_mm' => 2000,
+            'width_mm' => 1000,
+            'thickness_mm' => 20,
+            'quantity' => 100,
+            'unit' => 'PCS',
+            'unit_price' => 0,
+            'subtotal' => 0,
+        ]);
+
+        // Draft belum dihitung pengiriman.
+        $delivery = DeliveryOrder::create([
+            'number' => 'DO/TEST/'.uniqid(),
+            'sales_order_id' => $order->id,
+            'customer_id' => $customer->id,
+            'delivery_date' => now()->toDateString(),
+            'status' => 'DRAFT',
+        ]);
+        $delivery->items()->create([
+            'sales_order_item_id' => $item->id,
+            'description' => $item->description,
+            'quantity' => 100,
+            'weight_kg' => 250.0,
+        ]);
+
+        $service = app(FinishedGoodsStockService::class);
+
+        $this->assertEmpty($service->shippedByCategory());
+        $this->assertEquals(600, $service->netRows()->first()['qty']);
     }
 }

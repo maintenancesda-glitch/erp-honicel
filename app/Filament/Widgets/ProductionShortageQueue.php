@@ -16,6 +16,8 @@ use Filament\Widgets\TableWidget;
  */
 class ProductionShortageQueue extends TableWidget
 {
+    protected static bool $isDiscovered = false;
+
     protected static ?string $heading = 'Antrean Kebutuhan Produksi (Kekurangan Stok PO Customer)';
 
     protected int|string|array $columnSpan = 'full';
