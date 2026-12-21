@@ -76,9 +76,9 @@ data roll saat diterima dengan kode roll.
 
 Belum ada dokumen permintaan pembelian. Pemicu pembelian saat ini:
 
-- Widget **Peringatan Stok Minimum** (`StockAlertWidget`) dan
-  **Material Stock Level** (`MaterialStockLevelWidget`) menampilkan material
-  dengan `min_stock > 0` beserta saldo `stockWeightKg()`.
+- Dashboard menampilkan tiga kotak ringkas: **Stok Kertas**, **Stok Lem**, dan
+  **PO Terlewat** (`DashboardStockSummaryWidget`). Saldo stok material dihitung
+  dari `stockWeightKg()`.
 - Kebutuhan material dari SPK (`work_order_materials`) dan pemakaian produksi.
 - Permintaan manual dari PPIC/Produksi/Gudang.
 
@@ -248,7 +248,7 @@ Efek posting (satu transaksi):
 | Objek | Perubahan |
 | --- | --- |
 | `stock_movements` | Baris `MATERIAL`/`IN` sebesar qty baik, membawa berat, referensi `GR` |
-| Roll kertas | Bila kategori `PAPER_ROLL` dan `roll_code` diisi: roll baru `AVAILABLE` dengan `initial_weight_kg` = `current_weight_kg` = berat baris dan lebar dari material |
+| Roll kertas | Form penerimaan tidak lagi meminta kode roll. Roll kertas dicatat di master **Material & Roll** (tab Tracking Roll Kertas) atau lewat impor opname `paper:import-rolls`; field `roll_code` di item penerimaan hanya tersisa untuk kompatibilitas data lama |
 | Material | `last_purchase_price` = harga baris; `avg_price` = harga rata-rata tertimbang baru |
 | Item PO | `received_quantity` bertambah sebesar qty baik (reject tidak dihitung) |
 | Penerimaan | Status menjadi **POSTED** |
@@ -366,7 +366,9 @@ Role yang sama sekali tidak punya izin tetap tidak melihat menunya. Bila role
 
 - Permintaan pembelian (purchase requisition) dan alur approval PO.
 - Perbandingan harga antar supplier / riwayat harga per supplier.
-- Pembayaran utang (AP), invoice supplier, dan pencocokan 3-way (PO–GR–invoice).
+- Pencocokan 3-way (PO–GR–invoice supplier) dan rekonsiliasi harga saat
+  invoice supplier berbeda dari PO. Pembayaran utang sendiri sudah ada:
+  lihat bagian **Piutang & Hutang (AR/AP)** di `docs/PLAN_MODUL_AR_AP.md`.
 - Retur pembelian ke supplier (qty reject hanya tercatat di dokumen).
 
 ## Referensi kode

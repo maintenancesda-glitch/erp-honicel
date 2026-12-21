@@ -84,8 +84,15 @@ Setiap perhitungan teknis **DILARANG** diletakkan di dalam Filament Resource/Con
 12. `stock_movements` (**Single Source of Truth untuk Stok**):
     - `id`, `item_type` (Material / Product), `item_id`, `roll_id` (nullable), `type` (IN, OUT, ADJUSTMENT, PRODUCTION_USE, PRODUCTION_OUTPUT), `qty`, `unit_id`, `reference_type` (PO, WO, DO, OPNAME), `reference_id`, `notes`, `created_by`, `created_at`.
     - Saldo stok saat ini dihitung dari agregasi atau di-update secara atomik dalam `DB::transaction()`.
+    - Menu **Stok Barang Jadi** (`FinishedGoodsStockService::netRows()`) menampilkan hasil produksi POSTED **dikurangi pengiriman Surat Jalan** — kategori pengiriman diambil dari `sales_order_items.product_category` (warisan dari Quotation, **bukan** master produk `products` yang sudah tidak terpakai), dialokasikan per kategori secara proporsional terhadap berat produksi (`rows()` tetap bruto untuk laporan OEE & label batch).
+    - Mutasi stok produk (`PRODUCTION_OUTPUT` saat produksi, `OUT` saat kirim) tetap tercatat walaupun item SO/WO/DO `product_id`-nya kosong: service menempelkan **produk wakil** hasil resolve spesifikasi/kategori item SO (`CustomerPurchaseOrderStatusService::resolveProductFor()`).
 13. `purchase_orders` & `goods_receipts`: Pengadaan roll kertas, lem, dll.
 14. `delivery_orders` (Surat Jalan) & `invoices`: Pengiriman barang (menampilkan total berat muatan dalam kg untuk truk) dan penagihan.
+
+### D. Piutang & Hutang (AR/AP)
+15. `supplier_invoices`: Tagihan dari supplier — sumber hutang (`number` prefix SUP, `purchase_order_id` nullable, `due_date` dari `suppliers.payment_term_days`, status `UNPAID/PARTIALLY_PAID/PAID/OVERDUE`).
+16. `payments`: Satu tabel pembayaran untuk AR & AP lewat morph `payable_type`/`payable_id` (ke `invoices` maupun `supplier_invoices`) — `payment_number` prefix PAY, `amount`, `method` (TRANSFER/CASH/GIRO/QRIS), `reference_number`. Satu tagihan bisa banyak pembayaran (bayar bertahap).
+17. Status tagihan dihitung oleh `App\Services\PaymentService` (bukan input manual); command harian `documents:mark-overdue` menandai tagihan lewat jatuh tempo. Laporan aging: `ReceivableAgingReport` & `PayableAgingReport` (group menu **Keuangan**), umur dihitung dari `due_date` vs hari ini (kantong 0-30/31-60/61-90/>90).
 
 ---
 
