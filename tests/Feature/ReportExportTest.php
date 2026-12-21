@@ -2,9 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\CapacitySimulator;
 use App\Filament\Pages\DowntimeReport;
+use App\Filament\Pages\FinishedGoodsStock;
+use App\Filament\Pages\HppCalculator;
 use App\Filament\Pages\OeeReport;
+use App\Filament\Pages\ProductionCalculator;
 use App\Filament\Pages\ProductionReport;
+use App\Filament\Pages\Traceability;
 use App\Models\ProductionLine;
 use App\Models\ProductionLog;
 use App\Models\User;
@@ -101,6 +106,64 @@ class ReportExportTest extends TestCase
 
         Livewire::test(DowntimeReport::class)
             ->set('anchor', '2026-12-05')
+            ->call('exportPdf')
+            ->assertFileDownloaded();
+    }
+
+    /** Halaman simulasi, kalkulator, stok, dan lacak batch juga punya ekspor Excel/PDF. */
+    public function test_simulasi_kapasitas_dapat_diekspor(): void
+    {
+        Livewire::test(CapacitySimulator::class)
+            ->call('exportExcel')
+            ->assertFileDownloaded();
+
+        Livewire::test(CapacitySimulator::class)
+            ->call('exportPdf')
+            ->assertFileDownloaded();
+    }
+
+    public function test_lacak_batch_dapat_diekspor(): void
+    {
+        Livewire::test(Traceability::class)
+            ->set('query', 'ECK')
+            ->call('exportExcel')
+            ->assertFileDownloaded();
+
+        Livewire::test(Traceability::class)
+            ->set('query', 'ECK')
+            ->call('exportPdf')
+            ->assertFileDownloaded();
+    }
+
+    public function test_kalkulator_hpp_dapat_diekspor(): void
+    {
+        Livewire::test(HppCalculator::class)
+            ->call('exportExcel')
+            ->assertFileDownloaded();
+
+        Livewire::test(HppCalculator::class)
+            ->call('exportPdf')
+            ->assertFileDownloaded();
+    }
+
+    public function test_kalkulator_produksi_dapat_diekspor(): void
+    {
+        Livewire::test(ProductionCalculator::class)
+            ->call('exportExcel')
+            ->assertFileDownloaded();
+
+        Livewire::test(ProductionCalculator::class)
+            ->call('exportPdf')
+            ->assertFileDownloaded();
+    }
+
+    public function test_stok_barang_jadi_dapat_diekspor(): void
+    {
+        Livewire::test(FinishedGoodsStock::class)
+            ->call('exportExcel')
+            ->assertFileDownloaded();
+
+        Livewire::test(FinishedGoodsStock::class)
             ->call('exportPdf')
             ->assertFileDownloaded();
     }
