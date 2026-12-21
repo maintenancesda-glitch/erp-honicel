@@ -34,6 +34,11 @@ class RolePermissionSeeder extends Seeder
             'view_any_invoice', 'create_invoice', 'update_invoice', 'delete_invoice',
             'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo', 'create_supplier_delivery_memo',
             'update_supplier_delivery_memo', 'delete_supplier_delivery_memo',
+            // Invoice supplier (AP) & pembayaran — tidak masuk $viewPermissions
+            // agar tidak otomatis diberikan ke semua role.
+            'view_any_supplier_invoice', 'view_supplier_invoice', 'create_supplier_invoice',
+            'update_supplier_invoice', 'delete_supplier_invoice',
+            'view_any_payment', 'view_payment',
             'manage-users', 'manage-roles',
         ];
 
@@ -55,6 +60,9 @@ class RolePermissionSeeder extends Seeder
                 'view_any_invoice', 'create_invoice', 'update_invoice', 'delete_invoice',
                 'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo', 'create_supplier_delivery_memo',
                 'update_supplier_delivery_memo', 'delete_supplier_delivery_memo',
+                'view_any_supplier_invoice', 'view_supplier_invoice', 'create_supplier_invoice',
+                'update_supplier_invoice', 'delete_supplier_invoice',
+                'view_any_payment', 'view_payment',
                 // Super admin can manage roles and permissions
                 'manage-users', 'manage-roles',
             ],
@@ -62,6 +70,7 @@ class RolePermissionSeeder extends Seeder
                 'view_any_quotation', 'view_quotation', 'create_quotation', 'update_quotation',
                 'view_any_sales_order', 'create_sales_order',
                 'view_any_customer_purchase_order', 'view_customer_purchase_order', 'create_customer_purchase_order', 'update_customer_purchase_order',
+                'view_any_payment', 'view_payment',
             ],
             'ppic' => [
                 'view_any_sales_order', 'view_any_work_order', 'create_work_order', 'update_work_order',
@@ -79,6 +88,8 @@ class RolePermissionSeeder extends Seeder
                 'view_any_material', 'view_any_purchase_order', 'create_purchase_order', 'update_purchase_order',
                 'view_any_goods_receipt', 'create_goods_receipt',
                 'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo', 'create_supplier_delivery_memo', 'update_supplier_delivery_memo',
+                'view_any_supplier_invoice', 'view_supplier_invoice', 'create_supplier_invoice', 'update_supplier_invoice',
+                'view_any_payment', 'view_payment',
             ],
             'manager' => [
                 'view_any_quotation', 'view_quotation', 'create_quotation', 'update_quotation',
@@ -93,6 +104,8 @@ class RolePermissionSeeder extends Seeder
                 'view_any_goods_receipt', 'create_goods_receipt', 'update_goods_receipt',
                 'view_any_invoice', 'create_invoice', 'update_invoice',
                 'view_any_supplier_delivery_memo', 'view_supplier_delivery_memo', 'create_supplier_delivery_memo', 'update_supplier_delivery_memo',
+                'view_any_supplier_invoice', 'view_supplier_invoice', 'create_supplier_invoice', 'update_supplier_invoice',
+                'view_any_payment', 'view_payment',
                 // Manager can view and create but NOT manage roles/users
             ],
         ];

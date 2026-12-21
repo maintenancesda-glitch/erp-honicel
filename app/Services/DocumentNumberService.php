@@ -16,6 +16,13 @@ class DocumentNumberService
         'DO' => 'delivery_orders',
         'INV' => 'invoices',
         'MDP' => 'supplier_delivery_memos',
+        'SUP' => 'supplier_invoices',
+        'PAY' => 'payments',
+    ];
+
+    /** Kolom nomor yang tidak memakai nama baku `number`. */
+    private const COLUMNS = [
+        'PAY' => 'payment_number',
     ];
 
     /** Nomor dokumen berurutan: QTN/HNC/12/2026/0001. */
@@ -23,12 +30,13 @@ class DocumentNumberService
     {
         $type = strtoupper($type);
         $table = self::PREFIXES[$type] ?? 'quotations';
+        $column = self::COLUMNS[$type] ?? 'number';
         $pattern = sprintf('%s/HNC/%s/%%', $type, now()->format('m/Y'));
 
         $lastNumber = DB::table($table)
-            ->where('number', 'like', $pattern)
+            ->where($column, 'like', $pattern)
             ->orderByDesc('id')
-            ->value('number');
+            ->value($column);
 
         $sequence = 1;
         if ($lastNumber && Str::contains($lastNumber, '/')) {
