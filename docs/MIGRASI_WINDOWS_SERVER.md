@@ -246,6 +246,19 @@ C:\php84\php.exe artisan permission:cache-reset
 
 Ulangi blok ini **setiap kali** `.env` atau config diubah.
 
+> **Catatan Windows — cache view.** `artisan optimize` ikut menjalankan
+> `view:cache`. Di Windows, nama file compiled view yang ditulis `view:cache`
+> (memakai `realpath`, semua backslash) berbeda dengan nama yang dicari saat
+> runtime (memakai gabungan `FileViewFinder`, separator campuran), sehingga
+> hasilnya tidak pernah terbaca dan seluruh view dikompilasi ulang pada
+> request berikutnya. Balapan kompilasi itu memunculkan error
+> `rename(...): Access is denied` → HTTP 500 pada `livewire/update`.
+>
+> Perbaikannya sudah tertanam di aplikasi
+> (`App\View\NormalizedCompiledPathBladeCompiler` didaftarkan di
+> `AppServiceProvider`), jadi `artisan optimize` aman dijalankan seperti
+> biasa. Jangan menghapus binding `blade.compiler` tersebut.
+
 ---
 
 ## 6. Uji Jalan Manual Sebelum Autostart
@@ -474,6 +487,7 @@ salin ulang `public\build`.
 | `could not find driver` (sqlite) | `pdo_sqlite` belum aktif | Edit `php.ini`, restart PHP |
 | `No application encryption key` | `APP_KEY` kosong | Salin dari PC lama, bukan generate baru |
 | 500 setelah update | config cache basi | `artisan optimize:clear` lalu `optimize` |
+| 500 di `livewire/update`, log `rename(...views\*.tmp): Access is denied` | balapan kompilasi view karena hasil `view:cache` tidak terbaca runtime (Windows) | Jalankan `artisan optimize` (binding `blade.compiler` di `AppServiceProvider` sudah menormalkan path), lalu refresh halaman |
 | `Vite manifest not found` | `public/build` belum disalin | Build di lokal, salin folder |
 | Domain 502/1033 | tunnel hidup, PHP mati | Cek `watchdog.log`, cek port 8000 |
 | Domain menampilkan data lama | dua mesin jalan bersamaan | Matikan autostart PC lama |
