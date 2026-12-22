@@ -7,7 +7,10 @@
 > Lokasi script: `scripts/setup-server-baru.cmd` (wrapper) dan
 > `scripts/setup-server-baru.ps1` (isi logikanya).
 >
-> Terakhir diperbarui: 21 Desember 2026
+> Script pendamping: `scripts/kosongkan-transaksi.cmd` / `.ps1` untuk
+> mengosongkan dokumen Pembelian & Penjualan (bagian 8).
+>
+> Terakhir diperbarui: 22 Desember 2026
 
 ---
 
@@ -85,6 +88,9 @@ Script juga bisa dipanggil langsung dari PowerShell (misalnya untuk parameter):
 
 # tanpa tunnel sama sekali
 .\scripts\setup-server-baru.ps1 -SkipTunnel
+
+# sekali jalan: setup + kosongkan dokumen Pembelian & Penjualan
+.\scripts\setup-server-baru.ps1 -FreshData
 ```
 
 ### Daftar parameter
@@ -96,6 +102,7 @@ Script juga bisa dipanggil langsung dari PowerShell (misalnya untuk parameter):
 | `-CloudflareToken` | *(kosong)* | Token tunnel Cloudflare |
 | `-CloudflareTokenFile` | *(kosong)* | File berisi token (alternatif) |
 | `-SkipTunnel` | mati | Lewati pemasangan tunnel |
+| `-FreshData` | mati | Kosongkan dokumen Pembelian & Penjualan setelah setup (lihat bagian 8) |
 
 ---
 
@@ -108,7 +115,7 @@ Script juga bisa dipanggil langsung dari PowerShell (misalnya untuk parameter):
 | 3 | PHP 8.4.29 TS x64 | Unduh + ekstrak, lalu membuat `php.ini` dari `php.ini-production` dengan ekstensi Laravel (`curl fileinfo gd intl mbstring openssl pdo_sqlite sodium sqlite3 zip`) + OPcache (`interned_strings_buffer=16`, `max_accelerated_files=20000`) + `display_errors = On` |
 | 4 | Apache 2.4.72 | Unduh + ekstrak, lalu patch `httpd.conf`: `SRVROOT`, `Listen 127.0.0.1:8000`, `mod_rewrite`, `DocumentRoot <project>\public`, `AllowOverride All`, `DirectoryIndex index.php`, `ServerName localhost`, dan `LoadModule php_module` |
 | 5 | PATH + DLL + `httpd -t` | Tambah PHP ke PATH sistem, salin DLL dependensi (`php8ts`, `icu*`, `libsqlite3`, `libsodium`, `libssh2`, dll) ke folder `bin` Apache, lalu uji konfigurasi |
-| 6 | Hak akses + cache | `icacls` untuk `storage` & `bootstrap/cache` (SYSTEM + Administrators), lalu `php artisan optimize` |
+| 6 | Hak akses + cache | `icacls` untuk `storage` & `bootstrap/cache` (SYSTEM + Administrators); bila `-FreshData` diberikan, jalankan `php artisan transaksi:kosongkan --force` (backup database dibuat lebih dulu); lalu `php artisan optimize` |
 | 7 | Service + uji HTTP | Daftarkan service `Apache2.4` (start otomatis), lalu uji `http://127.0.0.1:8000/admin/login` harus **200 OK** |
 | 8 | Tunnel Cloudflare | Unduh `cloudflared`, daftarkan service `Cloudflared` dengan token (bila diberikan) |
 
@@ -175,6 +182,9 @@ C:\erp-honicel\php\php.exe -i | Select-String 'opcache.enable =>'
 
 # 5. Ekstensi wajib
 C:\erp-honicel\php\php.exe -m
+
+# 6. (Bila memakai -FreshData) dokumen harus 0, stok & produksi tetap ada
+C:\erp-honicel\php\php.exe artisan tinker --execute="printf('SO=%d WO=%d Roll=%d Mov=%d', DB::table('sales_orders')->count(), DB::table('work_orders')->count(), DB::table('material_rolls')->count(), DB::table('stock_movements')->count());"
 ```
 
 ---
@@ -192,6 +202,9 @@ C:\erp-honicel\php\php.exe -m
 | `GAGAL: Aplikasi belum merespons 200` | Error aplikasi | Cek `C:\erp-laravel-honicel\storage\logs\laravel.log` |
 | Domain tidak muncul, lokal jalan | Tunnel belum pasang / dua mesin berebut | Pasang token (bagian 5), hentikan `Cloudflared` di komputer lama |
 | IIS tidak bisa dibuka (port 80 hilang) | Bukan dari script ini | Script hanya memakai port 8000; cek `netstat -ano \| findstr :80` |
+| `GAGAL: Backup gagal -- pengosongan DIBATALKAN` | Backup database tidak bisa dibuat | Periksa izin tulis folder `storage/app/backups`; **data tidak dihapus** selama backup gagal |
+| `GAGAL: Perintah ini hanya untuk database SQLite` | `DB_CONNECTION` bukan `sqlite` | Script pengosongan hanya untuk SQLite (sesuai setup server ini) |
+| `GAGAL: php.exe tidak ditemukan` | Script berjalan di mesin tanpa PHP | Set variabel lingkungan `PHP_EXE` ke lokasi `php.exe`, atau jalankan dari mesin yang sudah terpasang PHP |
 
 **Berkas log:**
 
@@ -202,7 +215,56 @@ D:\erp-laravel-honicel\storage\logs\laravel.log  <-- aplikasi
 
 ---
 
-## 8. Catatan
+## 8. Kosongkan Dokumen Pembelian & Penjualan (opsional)
+
+Komputer baru biasanya ingin mulai dengan **data transaksi nol** — dokumen
+lama dari komputer lama tidak usah ikut pindah. Script terpisah tersedia
+supaya bisa dijalankan **sendiri** atau **otomatis** lewat setup.
+
+### Yang dihapus vs yang tetap
+
+| | Tabel |
+|---|---|
+| **DIHAPUS** | Pembelian: `purchase_orders(+items)`, `supplier_delivery_memos(+items)`, `goods_receipts(+items)`, `supplier_invoices` |
+| | Penjualan: `quotations(+items)`, `customer_purchase_orders(+items)`, `sales_orders(+items)`, `delivery_orders(+items)`, `invoices` |
+| | Keuangan: `payments` (piutang & hutang) |
+| **TETAP** | Master: `customers`, `suppliers`, `materials`, `products`, `units`, `production_lines`, `machines` |
+| | Akun: `users`, `roles`, `permissions` |
+| | Stok: `stock_movements`, `material_rolls` |
+| | Produksi: `work_orders`, `work_order_materials`, `production_logs` |
+
+Nomor dokumen berikutnya otomatis mulai dari `0001` karena
+`DocumentNumberService` mencatat nomor per bulan.
+
+### Cara pakai
+
+```powershell
+# 1. Sendiri (ada konfirmasi, backup dibuat dulu)
+.\scripts\kosongkan-transaksi.ps1
+
+# 2. Lewat wrapper satu klik (double-click scripts\kosongkan-transaksi.cmd)
+
+# 3. Otomatis bersama setup server baru
+.\scripts\setup-server-baru.ps1 -FreshData
+```
+
+Logika penghapusannya ada di artisan command `transaksi:kosongkan`
+(`app/Console/Commands/KosongkanTransaksi.php`):
+
+```powershell
+php artisan transaksi:kosongkan --force          # tanpa konfirmasi
+php artisan transaksi:kosongkan --force --no-backup   # lewati backup
+```
+
+> **Keamanan:** backup database dibuat lebih dulu ke `storage/app/backups`
+> (perintah `backup:database`). Bila backup gagal, pengosongan **dibatalkan**
+> dan tidak ada data yang dihapus. Seluruh penghapusan berjalan dalam satu
+> transaksi database, jadi bila ada error di tengah jalan semua kembali seperti
+> semula.
+
+---
+
+## 9. Catatan
 
 - **Jangan hapus** binding `blade.compiler` (`NormalizedCompiledPathBladeCompiler`)
   di `app/Providers/AppServiceProvider.php`. Binding itu menangani cache view

@@ -34,10 +34,15 @@
 .PARAMETER SkipTunnel
     Lewati pemasangan tunnel Cloudflare.
 
+.PARAMETER FreshData
+    Kosongkan dokumen Pembelian & Penjualan setelah setup (stok, roll,
+    produksi, master, dan user tetap). Backup dibuat dulu.
+
 .EXAMPLE
     .\setup-server-baru.ps1
     .\setup-server-baru.ps1 -ProjectDir 'E:\erp-laravel-honicel'
     .\setup-server-baru.ps1 -CloudflareTokenFile 'C:\token.txt'
+    .\setup-server-baru.ps1 -FreshData
 #>
 [CmdletBinding()]
 param(
@@ -45,7 +50,8 @@ param(
     [string]$InstallRoot = 'C:\erp-honicel',
     [string]$CloudflareToken = '',
     [string]$CloudflareTokenFile = '',
-    [switch]$SkipTunnel
+    [switch]$SkipTunnel,
+    [switch]$FreshData
 )
 
 $ErrorActionPreference = 'Stop'
@@ -137,6 +143,12 @@ foreach ($wajib in @('.env', 'database\database.sqlite', 'public\build', 'vendor
     }
 }
 Ok 'File wajib lengkap (.env, database.sqlite, public\build, vendor, .htaccess).'
+
+if ($FreshData) {
+    Write-Host '  [!] -FreshData aktif: dokumen Pembelian & Penjualan akan DIHAPUS.' -ForegroundColor Yellow
+    Info '        Yang tetap: master, user/role, stok (stock_movements, material_rolls),'
+    Info '        dan produksi (SPK, laporan produksi). Backup dibuat dulu.'
+}
 
 # Port 8000 harus bebas (IIS memakai 80, tidak bentrok).
 # Bila sudah dipakai Apache kita sendiri (setup ulang), lanjutkan.
@@ -382,6 +394,21 @@ foreach ($folder in @('storage', 'bootstrap\cache')) {
     & icacls.exe $path /grant '*S-1-5-18:(OI)(CI)F' /grant '*S-1-5-32-544:(OI)(CI)F' /T /Q | Out-Null
 }
 Ok 'storage + bootstrap/cache: SYSTEM & Administrators (full control).'
+
+# (Opsional) Kosongkan dokumen Pembelian & Penjualan. Logikanya di artisan
+# command `transaksi:kosongkan`; backup database dibuat lebih dulu.
+if ($FreshData) {
+    Info 'Mengosongkan dokumen Pembelian & Penjualan (-FreshData)...'
+    Push-Location $ProjectDir
+    try {
+        & $phpExe artisan transaksi:kosongkan --force
+        $kodeKosong = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($kodeKosong -ne 0) { Gagal 'Pengosongan dokumen gagal (lihat pesan di atas).' }
+    Ok 'Dokumen Pembelian & Penjualan kosong (stok, roll, produksi, master tetap).'
+}
 
 # Cache view memakai NormalizedCompiledPathBladeCompiler (aman di Windows).
 Push-Location $ProjectDir
