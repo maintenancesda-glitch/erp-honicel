@@ -7,6 +7,10 @@
 >
 > Ditulis dalam Bahasa Indonesia. Semua perintah memakai **PowerShell** atau **CMD**,
 > bukan bash.
+>
+> **Mulai dari sini:** `docs/TAHAPAN_PINDAH_SERVER_APACHE.md` berisi urutan
+> tahapan ringkas (checklist) untuk pindah ke komputer server Apache — dokumen
+> ini adalah referensi manual lengkapnya.
 
 ---
 

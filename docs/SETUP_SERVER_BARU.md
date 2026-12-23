@@ -10,7 +10,10 @@
 > Script pendamping: `scripts/kosongkan-transaksi.cmd` / `.ps1` untuk
 > mengosongkan dokumen Pembelian & Penjualan (bagian 8).
 >
-> Terakhir diperbarui: 22 Desember 2026
+> Untuk urutan pemindahan lengkap (persiapan → setup → cut-over → rollback),
+> baca `docs/TAHAPAN_PINDAH_SERVER_APACHE.md`.
+>
+> Terakhir diperbarui: 23 Desember 2026
 
 ---
 
