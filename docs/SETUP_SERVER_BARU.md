@@ -200,6 +200,7 @@ C:\erp-honicel\php\php.exe artisan tinker --execute="printf('SO=%d WO=%d Roll=%d
 | `GAGAL: Port 8000 sudah dipakai proses lain` | Ada proses lain di 8000 | `netstat -ano \| findstr :8000`, hentikan prosesnya |
 | `GAGAL: File wajib hilang: ...` | Folder project belum lengkap | Salin ulang dari komputer lama (lihat bagian 2) |
 | `GAGAL: Gagal mengunduh ...` | Internet / URL berubah | Cek koneksi; bila URL PHP berubah, edit `$PhpUrl` di script |
+| `GAGAL: Gagal mengunduh ... (308) Permanent Redirect` | Server (apachelounge.com) menolak User-Agent PowerShell lalu mengarahkan ke `localhost/` | Sudah diperbaiki di script (memakai User-Agent browser). Bila masih kena, unduh manual: `curl.exe -L -o "$env:TEMP\erp-setup\apache.zip" 'https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.72-261209-Win64-VS18.zip'` lalu jalankan ulang script (file yang sudah ada dilewati) |
 | `httpd -t` gagal, pesan *module could not be found* | DLL PHP belum tersedia | Jalankan ulang script (langkah 5 akan mengulang salin DLL) |
 | Halaman 500 / *Unable to load dynamic library* | DLL dependensi kurang | Lihat `C:\erp-honicel\apache\logs\error_log` |
 | `GAGAL: Aplikasi belum merespons 200` | Error aplikasi | Cek `C:\erp-laravel-honicel\storage\logs\laravel.log` |

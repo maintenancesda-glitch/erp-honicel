@@ -56,12 +56,17 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# --- URL unduhan (diverifikasi 21 Des 2026) --------------------------------
+# --- URL unduhan (diverifikasi 24 Des 2026) --------------------------------
 $PhpUrl      = 'https://windows.php.net/downloads/releases/php-8.4.29-Win32-vs17-x64.zip'
 $PhpUrlAlt   = 'https://downloads.php.net/~windows/releases/archives/php-8.4.29-Win32-vs17-x64.zip'
 $ApacheUrl   = 'https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.72-261209-Win64-VS18.zip'
 $VcRedistUrl = 'https://aka.ms/vc14/vc_redist.x64.exe'
 $CloudflaredUrl = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe'
+
+# User-Agent browser: beberapa server (apachelounge.com) memblokir User-Agent
+# PowerShell dengan jawaban 308 -> http://localhost/. PS 5.1 (.NET Framework)
+# tidak mengikuti 308, sehingga unduhan gagal walau URL-nya benar.
+$UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 
 $PhpDir    = Join-Path $InstallRoot 'php'
 $ApacheDir = Join-Path $InstallRoot 'apache'
@@ -89,7 +94,8 @@ function Cek-Admin {
 }
 
 # Melempar exception bila gagal (pemanggil boleh mencoba URL cadangan).
-function Ambil-Berkas([string]$Url, [string]$Tujuan) {
+# $Coba dipakai untuk mengikuti redirect 308 secara manual (PS 5.1 tidak bisa).
+function Ambil-Berkas([string]$Url, [string]$Tujuan, [int]$Coba = 0) {
     if ((Test-Path $Tujuan) -and ((Get-Item $Tujuan).Length -gt 1MB)) {
         Info "Sudah ada: $Tujuan"
         return
@@ -98,9 +104,27 @@ function Ambil-Berkas([string]$Url, [string]$Tujuan) {
     $tmp = "$Tujuan.part"
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -Uri $Url -OutFile $tmp -UseBasicParsing -TimeoutSec 600
+        Invoke-WebRequest -Uri $Url -OutFile $tmp -UseBasicParsing -TimeoutSec 600 -UserAgent $UserAgent
     } catch {
         if (Test-Path $tmp) { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+
+        # PS 5.1 tidak mengikuti 308. Bila tujuan redirect masuk akal, ulangi ke sana.
+        $lokasi = $null
+        if ($_.Exception.Response) {
+            $kode = [int]$_.Exception.Response.StatusCode
+            if ($kode -ge 300 -and $kode -lt 400) {
+                $lokasi = $_.Exception.Response.Headers['Location']
+            }
+        }
+        if ($lokasi -and $lokasi -notmatch 'localhost|127\.0\.0\.1' -and $lokasi -match '^https?://' -and $Coba -lt 3) {
+            Info "  Redirect $kode -> $lokasi"
+            return Ambil-Berkas $lokasi $Tujuan ($Coba + 1)
+        }
+        if ($lokasi -match 'localhost|127\.0\.0\.1') {
+            throw "Gagal mengunduh $Url -- server menolak permintaan (redirect ke $lokasi).`n" +
+                  "  Buka URL di browser, simpan filenya sebagai '$Tujuan', lalu jalankan ulang script.`n" +
+                  "  File yang sudah ada akan dilewati otomatis."
+        }
         throw "Gagal mengunduh $Url -- $($_.Exception.Message)"
     }
     Move-Item $tmp $Tujuan -Force
