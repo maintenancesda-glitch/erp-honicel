@@ -1,0 +1,500 @@
+﻿
+==============================================================================
+FILE: app/Filament/Pages/BatchDetail.php
+==============================================================================
+  navigationIcon:          'heroicon-o-qr-code'
+  kelas:                   BatchDetail extends Page
+  [-] } /** @return array<int, Action> */ protected function getHeaderActions(): array { return [ Action::make('label') ->label('Label QR 100├ù150 mm') ->icon('heroicon-o-printer') ->url(fn () => route('production-logs.label', $this->record)) ->openUrlInNewTab(), ]
+  -- aksi --
+    make('label') ->label('Label QR 100├ù150 mm') ->icon('heroicon-o-printer') ->url(fn () => route('production-logs.label', $this->record)) ->openUrlInNewTab(), ]
+
+==============================================================================
+FILE: app/Filament/Pages/CapacitySimulator.php
+==============================================================================
+  navigationGroup:         'Perencanaan & Produksi'
+  navigationLabel:         'Simulasi Kapasitas'
+  navigationSort:          14
+  navigationIcon:          'heroicon-o-calculator'
+  kelas:                   CapacitySimulator extends Page
+
+==============================================================================
+FILE: app/Filament/Pages/DowntimeReport.php
+==============================================================================
+  navigationGroup:         'Perencanaan & Produksi'
+  navigationLabel:         'Analisa Downtime'
+  navigationSort:          12
+  navigationIcon:          'heroicon-o-wrench-screwdriver'
+  kelas:                   DowntimeReport extends Page
+
+==============================================================================
+FILE: app/Filament/Pages/FinishedGoodsStock.php
+==============================================================================
+  navigationGroup:         'Gudang & Logistik'
+  navigationLabel:         'Stok Barang Jadi'
+  navigationSort:          2
+  navigationIcon:          'heroicon-o-building-storefront'
+  kelas:                   FinishedGoodsStock extends Page
+
+==============================================================================
+FILE: app/Filament/Pages/HppCalculator.php
+==============================================================================
+  navigationGroup:         'Penjualan'
+  navigationLabel:         'Kalkulator Simulasi HPP'
+  navigationIcon:          'heroicon-o-calculator'
+  kelas:                   HppCalculator extends Page
+
+==============================================================================
+FILE: app/Filament/Pages/OeeReport.php
+==============================================================================
+  navigationGroup:         'Perencanaan & Produksi'
+  navigationLabel:         'OEE Produksi'
+  navigationSort:          10
+  navigationIcon:          'heroicon-o-presentation-chart-line'
+  kelas:                   OeeReport extends Page
+
+==============================================================================
+FILE: app/Filament/Pages/PayableAgingReport.php
+==============================================================================
+  navigationGroup:         'Keuangan'
+  navigationLabel:         'Laporan Hutang'
+  navigationSort:          2
+  navigationIcon:          'heroicon-o-arrow-trending-down'
+  kelas:                   PayableAgingReport extends Page
+
+==============================================================================
+FILE: app/Filament/Pages/ProductionCalculator.php
+==============================================================================
+  navigationGroup:         'Perencanaan & Produksi'
+  navigationLabel:         'Kalkulator Produksi'
+  navigationSort:          15
+  navigationIcon:          'heroicon-o-beaker'
+  kelas:                   ProductionCalculator extends Page
+
+==============================================================================
+FILE: app/Filament/Pages/ProductionReport.php
+==============================================================================
+  navigationGroup:         'Perencanaan & Produksi'
+  navigationLabel:         'Rekap Produksi'
+  navigationSort:          11
+  navigationIcon:          'heroicon-o-chart-pie'
+  kelas:                   ProductionReport extends Page
+
+==============================================================================
+FILE: app/Filament/Pages/ReceivableAgingReport.php
+==============================================================================
+  navigationGroup:         'Keuangan'
+  navigationLabel:         'Laporan Piutang'
+  navigationSort:          1
+  navigationIcon:          'heroicon-o-arrow-trending-up'
+  kelas:                   ReceivableAgingReport extends Page
+
+==============================================================================
+FILE: app/Filament/Pages/Traceability.php
+==============================================================================
+  navigationGroup:         'Perencanaan & Produksi'
+  navigationLabel:         'Lacak Batch'
+  navigationSort:          13
+  navigationIcon:          'heroicon-o-magnifying-glass-circle'
+  kelas:                   Traceability extends Page
+
+==============================================================================
+FILE: app/Filament/Resources/CoreCellFactorResource.php
+==============================================================================
+  navigationGroup:         'Master Data'
+  navigationLabel:         'Faktor Cell Core'
+  navigationIcon:          'heroicon-o-cube-transparent'
+  modelLabel:              'Faktor Cell'
+  pluralModelLabel:        'Faktor Cell Core'
+  kelas:                   CoreCellFactorResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Geometri Cell')->columns(3)->schema([ Forms\Components\TextInput::make('code')->label('Kode Cell')->required()->unique(ignoreRecord: true) ->helperText('Contoh: AAA, AA, AL, AB, BL, CL, DL, EL, FL'), Forms\Components\TextInput::make('cell_size_mm')->label('Ukuran Cell (mm)')->numeric()->step('0.01')->required(), For ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('code')->label('Kode')->searchable()->sortable(), Tables\Columns\TextColumn::make('cell_size_mm')->label('Cell (mm)')->numeric(), Tables\Columns\TextColumn::make('b_factor')->label('b')->numeric(decimalPlaces: 4), Tables\Columns\TextColumn::make('f_factor')->label('f')->numeric(decimalPlaces: 4), Tables\Col ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/CustomerPurchaseOrderResource.php
+==============================================================================
+  navigationGroup:         'Penjualan'
+  navigationLabel:         'PO Customer'
+  navigationSort:          0
+  navigationIcon:          'heroicon-o-document-check'
+  modelLabel:              'PO Customer'
+  pluralModelLabel:        'PO Customer'
+  kelas:                   CustomerPurchaseOrderResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Data PO Customer')->columns(3)->schema([ Forms\Components\TextInput::make('number')->label('No. PO Customer')->required() ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule, Get $get) => $rule->where('customer_id', $get('customer_id'))) ->maxLength(60), Forms\Components\Select::make('customer_id')->label ÔÇª
+  [form/table] } }), Forms\Components\Select::make('item_type')->label('Jenis Barang')->columnSpan(2) ->options([ 'HONEYCOMB' => 'Honeycomb (ECK)', 'PAPAN' => 'Papan (Besar)', 'PAPAN_KECIL' => 'Papan Kecil', 'ASSEMBLING' => 'Assembling', 'CNC' => 'CNC', 'SIKU' => 'Siku (Angleboard)', ])->default('HONEYCOMB')->required(), Forms\Components\Select::make('cell_code')->label('Kode Cell')->columnSpan(1) ->options(collect(config('honeycom ÔÇª
+  [form/table] } }), Forms\Components\TextInput::make('delivered_quantity')->label('Sudah Terkirim (dari Surat Jalan)')->numeric()->default(0) ->disabled()->dehydrated()->columnSpan(2) ->helperText('Otomatis dihitung dari akumulasi Surat Jalan.'), Forms\Components\TextInput::make('unit_price')->label('Harga Satuan (Rp)')->numeric()->default(0)->columnSpan(2) ->live(onBlur: true) ->afterStateUpdated(fn (Get $get, Set $set) => static ÔÇª
+  [form/table] }), Forms\Components\Placeholder::make('remaining_preview')->label('Sisa Belum Terkirim') ->content(function (Get $get) { $items = collect($get('items') ?? [])
+  [form/table] }), Forms\Components\Placeholder::make('status_note')->label('Alur') ->content('Setelah PO tersimpan, gunakan aksi "Buat Sales Order" agar masuk ke PPIC / produksi.'), ]), ])
+  [form/table] } public static function table(Table $table): Table { return $table ->modifyQueryUsing(fn (Builder $query) => $query ->withSum('items', 'quantity') ->withSum('items', 'delivered_quantity') ->withSum('salesOrderItems as produced_sum', 'produced_quantity') ->withSum('items', 'stock_available_qty') ->withSum('items', 'shortage_qty')) ->columns([ Tables\Columns\TextColumn::make('number')->label('No. PO Customer') ->searc ÔÇª
+  [form/table] })) ->weight('bold')->action('view'), Tables\Columns\TextColumn::make('customer.name')->label('Customer')->searchable(), Tables\Columns\TextColumn::make('order_date')->label('Masuk')->date('d/m/Y'), Tables\Columns\TextColumn::make('requested_delivery_date')->label('Diminta Kirim')->date('d/m/Y'), Tables\Columns\TextColumn::make('items_count')->label('Item')->counts('items')->alignCenter(), Tables\Columns\TextColumn:: ÔÇª
+  [form/table] }), Tables\Columns\TextColumn::make('progres_kirim')->label('Progres Kirim') ->state(fn (CustomerPurchaseOrder $record) => new HtmlString(view('filament.partials.progress-bar', [ 'value' => (float) ($record->items_sum_delivered_quantity ?? 0), 'total' => (float) ($record->items_sum_quantity ?? 0), 'variant' => 'sky', ])->render())) ->alignCenter() ->tooltip(fn (CustomerPurchaseOrder $record) => $record->shipmentsTool ÔÇª
+  [form/table] } }, fn (CustomerPurchaseOrder $record) => auth()->user()?->can('delete_customer_purchase_order') ?? false, ), Tables\Actions\Action::make('pdf')->label('PDF')->icon('heroicon-o-printer')->color('danger') ->url(fn (CustomerPurchaseOrder $record) => route('customer-purchase-orders.pdf', $record))->openUrlInNewTab(), Tables\Actions\Action::make('sales_order')->label('Buat Sales Order')->icon('heroicon-o-arrow-right-cir ÔÇª
+  [form/table] Notification::make()->title("Sales Order {$order->number} dibuat")->success()->send()
+  [form/table] } catch (\Throwable $e) { Notification::make()->title('Gagal membuat Sales Order')->body($e->getMessage())->danger()->send()
+  [form/table] } }), Tables\Actions\Action::make('sync_status')->label('Sync Status')->icon('heroicon-o-arrow-path') ->color('gray')->requiresConfirmation() ->modalDescription('Hitung ulang Status 1 (FG/PRODUKSI) dan Status 2 (OPEN/CLOSED) untuk seluruh PO aktif.') ->action(function () { try { $count = app(CustomerPurchaseOrderStatusService::class)->syncOpenOrders()
+  [form/table] Notification::make()->title("Status {$count} PO disinkronkan")->success()->send()
+  [form/table] } catch (\Throwable $e) { Notification::make()->title('Gagal sync status')->body($e->getMessage())->danger()->send()
+  -- aksi --
+    make('items') ->relationship() ->label('Item PO & Spesifikasi') ->columns(12) ->columnSpanFull() ->defaultItems(1) ->collapsible() ->itemLabel(fn (array $state) => ($state['description'] ?? 'Item').' ÔÇö '.($state['quantity'] ?? 0).' '.($state['unit'] ?? '')) ->schema([ Forms\Components\TextInput::make('description')->label('Deskripsi Barang')->required()->columnSpan(4), Forms\Components\Select::make('product_id')->label('Produk ( ÔÇª
+    make('view') ->label('Detail')->icon('heroicon-o-eye')->color('gray') ->modalHeading(fn (CustomerPurchaseOrder $record) => "Detail PO {$record->number}") ->modalContent(fn (CustomerPurchaseOrder $record) => view('filament.customer-purchase-order-detail', ['po' => $record])) ->modalWidth('5xl')->modalSubmitAction(false)->modalCancelActionLabel('Tutup'), Tables\Actions\EditAction::make()->modalWidth('7xl'), static::guardedDeleteAct ÔÇª
+    make('pdf') ->label('PDF')->icon('heroicon-o-printer')->color('danger') ->url(fn (CustomerPurchaseOrder $record) => route('customer-purchase-orders.pdf', $record))->openUrlInNewTab(), Tables\Actions\Action::make('sales_order')->label('Buat Sales Order')->icon('heroicon-o-arrow-right-circle') ->color('success')->requiresConfirmation() ->visible(fn (CustomerPurchaseOrder $record) => ! $record->salesOrders()->exists()) ->action(fun ÔÇª
+    make('sync_status') ->label('Sync Status')->icon('heroicon-o-arrow-path') ->color('gray')->requiresConfirmation() ->modalDescription('Hitung ulang Status 1 (FG/PRODUKSI) dan Status 2 (OPEN/CLOSED) untuk seluruh PO aktif.') ->action(function () { try { $count = app(CustomerPurchaseOrderStatusService::class)->syncOpenOrders()
+
+==============================================================================
+FILE: app/Filament/Resources/CustomerResource.php
+==============================================================================
+  navigationGroup:         'Master Data'
+  navigationLabel:         'Customer'
+  navigationIcon:          'heroicon-o-users'
+  modelLabel:              'Customer'
+  pluralModelLabel:        'Customer'
+  kelas:                   CustomerResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make()->columns(3)->schema([ Forms\Components\TextInput::make('code')->label('Kode Customer')->required()->unique(ignoreRecord: true), Forms\Components\TextInput::make('name')->label('Nama Customer')->required()->columnSpan(2), Forms\Components\TextInput::make('npwp')->label('NPWP'), Forms\Components\TextInput::make('paym ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('code')->label('Kode')->searchable(), Tables\Columns\TextColumn::make('name')->label('Nama')->searchable(), Tables\Columns\TextColumn::make('payment_term_days')->label('TOP (hari)'), Tables\Columns\TextColumn::make('phone')->label('Telepon'), Tables\Columns\IconColumn::make('is_active')->label('Aktif')->boo ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/DeliveryOrderResource.php
+==============================================================================
+  navigationGroup:         'Gudang & Logistik'
+  navigationLabel:         'Surat Jalan (DO)'
+  navigationIcon:          'heroicon-o-truck'
+  modelLabel:              'Surat Jalan'
+  pluralModelLabel:        'Surat Jalan'
+  kelas:                   DeliveryOrderResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Data Pengiriman')->columns(3)->schema([ Forms\Components\TextInput::make('number')->label('No. Surat Jalan') ->default(fn () => app(DocumentNumberService::class)->generate('DO')) ->required()->unique(ignoreRecord: true), Forms\Components\Select::make('customer_purchase_order_id')->label('PO Customer') ->options(fn ( ÔÇª
+  [form/table] } }) ->helperText('Pilih PO agar qty kirim divalidasi terhadap sisa order dan stok FG.'), Forms\Components\Select::make('sales_order_id')->label('Sales Order') ->options(fn (Get $get) => SalesOrder::query() ->when($get('customer_purchase_order_id'), fn ($query, $id) => $query->where('customer_purchase_order_id', $id)) ->pluck('number', 'id')) ->searchable()->live() ->afterStateUpdated(function (?int $state, Set $set) ÔÇª
+  [form/table] }), Forms\Components\Select::make('customer_id')->label('Customer') ->relationship('customer', 'name')->searchable()->preload()->required(), Forms\Components\DatePicker::make('delivery_date')->label('Tanggal Kirim')->default(now())->required(), Forms\Components\TextInput::make('vehicle_number')->label('No. Kendaraan'), Forms\Components\Select::make('vehicle_type')->label('Jenis Kendaraan') ->options([ 'TRUK' => 'Truk ÔÇª
+  [form/table] } }), Forms\Components\TextInput::make('description')->label('Deskripsi')->columnSpan(3), Forms\Components\Hidden::make('product_id'), Forms\Components\TextInput::make('quantity')->label('Qty Kirim')->numeric()->required()->columnSpan(2)->live(onBlur: true) ->maxValue(function (Get $get) { $item = SalesOrderItem::find($get('sales_order_item_id'))
+  [form/table] }), // `default(0)` + `required`: kolom weight_kg NOT NULL ÔÇö field // yang dikosongkan user pernah membuat simpan 500 (QueryException). Forms\Components\TextInput::make('weight_kg')->label('Berat (kg)')->numeric()->step('0.0001')->columnSpan(2)->live(onBlur: true) ->default(0)->required() ->dehydrateStateUsing(fn ($state) => (float) ($state ?? 0)) ->afterStateUpdated(fn (Get $get, Set $set) => static::updateTotalWe ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('number')->label('No. SJ')->searchable(), Tables\Columns\TextColumn::make('customer.name')->label('Customer')->searchable(), Tables\Columns\TextColumn::make('customerPurchaseOrder.number')->label('PO Customer')->placeholder('-')->toggleable(), Tables\Columns\TextColumn::make('delivery_date')->label('Tanggal ÔÇª
+  [form/table] } }), Tables\Actions\Action::make('post')->label('Kirim & Potong Stok')->icon('heroicon-o-truck') ->color('success')->requiresConfirmation() ->visible(fn (DeliveryOrder $record) => $record->status === 'DRAFT') ->action(function (DeliveryOrder $record) { try { app(InventoryService::class)->postDeliveryOrder($record)
+  [form/table] Notification::make()->title('Surat jalan diposting & stok produk dipotong')->success()->send()
+  [form/table] } catch (\Throwable $e) { Notification::make()->title('Gagal posting')->body($e->getMessage())->danger()->send()
+  [form/table] } }), Tables\Actions\Action::make('pdf')->label('Cetak SJ')->icon('heroicon-o-printer') ->url(fn (DeliveryOrder $record) => route('delivery-orders.pdf', $record))->openUrlInNewTab(), ]) ->defaultSort('delivery_date', 'desc')
+  -- aksi --
+    make('items') ->relationship()->label('Item Dikirim') ->columns(12)->columnSpanFull()->defaultItems(1)->live() ->afterStateUpdated(fn (Get $get, Set $set) => static::updateTotalWeight($get, $set)) ->schema([ Forms\Components\Select::make('sales_order_item_id')->label('Item Sales Order')->columnSpan(5) ->options(function (Get $get) { $poId = $get('../../customer_purchase_order_id')
+    make('post') ->label('Kirim & Potong Stok')->icon('heroicon-o-truck') ->color('success')->requiresConfirmation() ->visible(fn (DeliveryOrder $record) => $record->status === 'DRAFT') ->action(function (DeliveryOrder $record) { try { app(InventoryService::class)->postDeliveryOrder($record)
+    make('pdf') ->label('Cetak SJ')->icon('heroicon-o-printer') ->url(fn (DeliveryOrder $record) => route('delivery-orders.pdf', $record))->openUrlInNewTab(), ]) ->defaultSort('delivery_date', 'desc')
+
+==============================================================================
+FILE: app/Filament/Resources/GoodsReceiptResource.php
+==============================================================================
+  navigationGroup:         'Pengadaan'
+  navigationLabel:         'Penerimaan Barang'
+  navigationIcon:          'heroicon-o-inbox-arrow-down'
+  modelLabel:              'Penerimaan Barang'
+  pluralModelLabel:        'Penerimaan Barang'
+  kelas:                   GoodsReceiptResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Data Penerimaan')->columns(3)->schema([ Forms\Components\TextInput::make('number')->label('No. Penerimaan') ->default(fn () => app(DocumentNumberService::class)->generate('GR')) ->required()->unique(ignoreRecord: true), Forms\Components\Select::make('purchase_order_id')->label('Purchase Order') ->relationship('purch ÔÇª
+  [form/table] }), Forms\Components\Select::make('supplier_delivery_memo_id')->label('Memo Pengiriman') ->options(fn (Get $get) => app(SupplierDeliveryMemoService::class)->receivableMemos( filled($get('purchase_order_id')) ? (int) $get('purchase_order_id') : null )) ->placeholder('Tanpa memo') ->helperText('Opsional. Pilih memo agar realisasi pengiriman supplier tercatat pada memo.') ->visible(fn (Get $get) => filled($get('purchase ÔÇª
+  [form/table] }), Forms\Components\DatePicker::make('receipt_date')->label('Tanggal Terima')->default(now())->required(), Forms\Components\Textarea::make('notes')->label('Catatan')->columnSpanFull(), ]), Forms\Components\Repeater::make('items')->relationship()->label('Item Diterima') ->columns(12)->columnSpanFull()->defaultItems(1) ->schema([ Forms\Components\Hidden::make('purchase_order_item_id'), Forms\Components\Hidden::make('s ÔÇª
+  [form/table] } }), Forms\Components\TextInput::make('quantity')->label('Qty Diterima (baik)')->numeric()->required()->columnSpan(2) ->live(onBlur: true) ->helperText(function (Get $get) { $poItem = $get('purchase_order_item_id') ? PurchaseOrderItem::find($get('purchase_order_item_id')) : null
+  [form/table] } }), Forms\Components\TextInput::make('qty_reject')->label('Qty Rusak/Reject')->numeric()->default(0)->columnSpan(2) ->live(onBlur: true) ->helperText('Tidak masuk stok
+  [form/table] } }), Forms\Components\TextInput::make('unit_price')->label('Harga Satuan')->numeric()->columnSpan(2), Forms\Components\TextInput::make('weight_kg')->label('Berat (kg)')->numeric()->step('0.0001')->default(0) ->dehydrateStateUsing(fn ($state) => (float) $state)->columnSpan(4), Forms\Components\Select::make('discrepancy_type')->label('Jenis Selisih')->columnSpan(4) ->options([ 'SHORT' => 'Kurang kirim', 'OVER' => 'Leb ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('number')->label('No. Penerimaan')->searchable(), Tables\Columns\TextColumn::make('purchaseOrder.number')->label('PO')->placeholder('-'), Tables\Columns\TextColumn::make('supplierDeliveryMemo.number')->label('Memo')->placeholder('-'), Tables\Columns\TextColumn::make('receipt_date')->label('Tanggal')->date(' ÔÇª
+  [form/table] } }), Tables\Actions\Action::make('post')->label('Posting Stok')->icon('heroicon-o-check-circle') ->color('success')->requiresConfirmation() ->visible(fn (GoodsReceipt $record) => $record->status === 'DRAFT') ->action(function (GoodsReceipt $record) { try { app(InventoryService::class)->postGoodsReceipt($record)
+  [form/table] Notification::make()->title('Penerimaan diposting, stok bertambah')->success()->send()
+  [form/table] } catch (\Throwable $e) { Notification::make()->title('Gagal posting')->body($e->getMessage())->danger()->send()
+  -- aksi --
+    make('items') ->relationship()->label('Item Diterima') ->columns(12)->columnSpanFull()->defaultItems(1) ->schema([ Forms\Components\Hidden::make('purchase_order_item_id'), Forms\Components\Hidden::make('supplier_delivery_memo_item_id'), Forms\Components\Hidden::make('qty_ordered'), Forms\Components\Select::make('material_id')->label('Material')->columnSpan(4) ->options(fn () => Material::query()->orderBy('name')->pluck('name', 'id ÔÇª
+    make('post') ->label('Posting Stok')->icon('heroicon-o-check-circle') ->color('success')->requiresConfirmation() ->visible(fn (GoodsReceipt $record) => $record->status === 'DRAFT') ->action(function (GoodsReceipt $record) { try { app(InventoryService::class)->postGoodsReceipt($record)
+
+==============================================================================
+FILE: app/Filament/Resources/InvoiceResource.php
+==============================================================================
+  navigationGroup:         'Penjualan'
+  navigationLabel:         'Invoice'
+  navigationIcon:          'heroicon-o-receipt-percent'
+  modelLabel:              'Invoice'
+  pluralModelLabel:        'Invoice'
+  kelas:                   InvoiceResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Data Invoice')->columns(3)->schema([ Forms\Components\TextInput::make('number')->label('No. Invoice') ->default(fn () => app(DocumentNumberService::class)->generate('INV')) ->required()->unique(ignoreRecord: true), Forms\Components\Select::make('customer_id')->label('Customer') ->relationship('customer', 'name')->se ÔÇª
+  [form/table] } } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('number')->label('No. Invoice')->searchable(), Tables\Columns\TextColumn::make('customer.name')->label('Customer')->searchable(), Tables\Columns\TextColumn::make('invoice_date')->label('Tanggal')->date('d/m/Y'), Tables\Columns\TextColumn::make('due_date')->label('Jatuh Tempo')->date('d/m/Y'), Tables\Colum ÔÇª
+  [form/table] } }), Tables\Actions\Action::make('pdf')->label('Cetak')->icon('heroicon-o-printer') ->url(fn (Invoice $record) => route('invoices.pdf', $record))->openUrlInNewTab(), ]) ->defaultSort('invoice_date', 'desc')
+  -- aksi --
+    make('pdf') ->label('Cetak')->icon('heroicon-o-printer') ->url(fn (Invoice $record) => route('invoices.pdf', $record))->openUrlInNewTab(), ]) ->defaultSort('invoice_date', 'desc')
+
+==============================================================================
+FILE: app/Filament/Resources/MachinePartResource.php
+==============================================================================
+  navigationGroup:         'Master Data'
+  navigationLabel:         'Part Mesin'
+  navigationIcon:          'heroicon-o-cog-6-tooth'
+  modelLabel:              'Part Mesin'
+  pluralModelLabel:        'Part Mesin'
+  kelas:                   MachinePartResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\TextInput::make('name')->label('Nama Part')->required()->maxLength(255) ->placeholder('mis. Pisau Potong, Belt Conveyor, Pipa Steam'), Forms\Components\TextInput::make('code')->label('Kode Part')->maxLength(40), Forms\Components\Select::make('production_line_id')->label('Lini Produksi') ->relationship('productionLine', 'name')->se ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('name')->label('Nama Part')->searchable()->sortable(), Tables\Columns\TextColumn::make('code')->label('Kode')->placeholder('-')->searchable(), Tables\Columns\TextColumn::make('productionLine.name')->label('Lini')->placeholder('-'), Tables\Columns\IconColumn::make('is_active')->label('Aktif')->boolean(), Tab ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/MachineResource.php
+==============================================================================
+  navigationGroup:         'Master Data'
+  navigationLabel:         'Daftar Mesin'
+  navigationIcon:          'heroicon-o-wrench-screwdriver'
+  modelLabel:              'Mesin'
+  pluralModelLabel:        'Mesin'
+  kelas:                   MachineResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\TextInput::make('code')->label('Kode Mesin')->required()->unique(ignoreRecord: true), Forms\Components\TextInput::make('name')->label('Nama Mesin')->required(), Forms\Components\Select::make('production_line_id')->label('Lini Produksi') ->relationship('productionLine', 'name')->searchable()->preload(), Forms\Components\Select::mak ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('code')->label('Kode')->searchable(), Tables\Columns\TextColumn::make('name')->label('Mesin')->searchable(), Tables\Columns\TextColumn::make('productionLine.name')->label('Lini')->placeholder('-'), Tables\Columns\TextColumn::make('process_type')->label('Proses')->badge(), Tables\Columns\TextColumn::make('ca ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/MaterialResource.php
+==============================================================================
+  navigationGroup:         'Master Data'
+  navigationLabel:         'Material & Roll'
+  navigationIcon:          'heroicon-o-cube'
+  modelLabel:              'Material'
+  pluralModelLabel:        'Material'
+  kelas:                   MaterialResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Identitas Material')->columns(3)->schema([ Forms\Components\TextInput::make('sku')->label('SKU')->required()->unique(ignoreRecord: true), Forms\Components\TextInput::make('name')->label('Nama Material')->required()->columnSpan(2), Forms\Components\Select::make('category')->label('Kategori') ->options([ 'PAPER_ROLL'  ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('sku')->label('SKU')->searchable()->sortable(), Tables\Columns\TextColumn::make('name')->label('Nama')->searchable(), Tables\Columns\TextColumn::make('category')->label('Kategori')->badge() ->formatStateUsing(fn (string $state) => str($state)->replace('_', ' ')->title()), Tables\Columns\TextColumn::make('pa ÔÇª
+  [form/table] Notification::make()->title('Penyesuaian stok tercatat')->success()->send()
+  [form/table] } catch (\Throwable $e) { Notification::make()->title('Gagal penyesuaian stok')->body($e->getMessage())->danger()->send()
+  [form/table] } }), Tables\Actions\ViewAction::make()->modalWidth('5xl'), Tables\Actions\EditAction::make()->modalWidth('5xl'), Tables\Actions\DeleteAction::make() ->visible(fn (Material $record) => auth()->user()?->can('delete', $record) ?? false), ]) ->bulkActions([ Tables\Actions\DeleteBulkAction::make(), ])
+  -- aksi --
+    make('adjustStock') ->label('Opname Stok') ->icon('heroicon-o-adjustments-horizontal') ->color('warning') ->form([ Forms\Components\TextInput::make('qty')->label('Qty Koreksi (boleh minus)')->numeric()->required(), Forms\Components\TextInput::make('weight_kg')->label('Berat Koreksi (kg)')->numeric(), Forms\Components\TextInput::make('notes')->label('Catatan'), ]) ->action(function (Material $record, array $data) { try { app(InventorySer ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/MaterialRollResource.php
+==============================================================================
+  navigationGroup:         'Master Data'
+  navigationLabel:         'Data Roll Kertas'
+  navigationSort:          1
+  navigationIcon:          'heroicon-o-document-currency-dollar'
+  modelLabel:              'Roll Kertas'
+  pluralModelLabel:        'Roll Kertas'
+  kelas:                   MaterialRollResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form ->schema([ Forms\Components\Section::make('Identitas Roll')->columns(3)->schema([ Forms\Components\Select::make('material_id') ->label('Jenis Kertas') ->options( Material::query() ->where('category', 'PAPER_ROLL') ->where('is_active', true) ->orderBy('name') ->pluck('name', 'id') ) ->searchable() ->preload() ->required(), Forms\Components\TextInput::make('r ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('material.name') ->label('Jenis Kertas') ->searchable() ->sortable(), Tables\Columns\TextColumn::make('material.paper_type') ->label('Tipe') ->formatStateUsing(fn (string $state) => str($state)->replace('_', ' ')->title()) ->placeholder('-'), Tables\Columns\TextColumn::make('material.gsm') ->label('GSM') -> ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/PaymentResource.php
+==============================================================================
+  navigationGroup:         'Keuangan'
+  navigationLabel:         'Pembayaran'
+  navigationSort:          2
+  navigationIcon:          'heroicon-o-banknotes'
+  modelLabel:              'Pembayaran'
+  pluralModelLabel:        'Pembayaran'
+  kelas:                   PaymentResource extends Resource
+  [form/table] public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('payment_number')->label('No. Bayar')->searchable(), Tables\Columns\TextColumn::make('payment_date')->label('Tanggal')->date('d/m/Y')->sortable(), Tables\Columns\TextColumn::make('payableNumber')->label('Dokumen') ->state(fn (Payment $record): string => $record->payable?->number ?? 'ÔÇö') ->searchable() ->pla ÔÇª
+  [form/table] }) ->options([ 'receivable' => 'Piutang (AR)', 'payable' => 'Hutang (AP)', ]), Tables\Filters\Filter::make('payment_date')->label('Periode Tanggal') ->form([ DatePicker::make('from')->label('Dari'), DatePicker::make('until')->label('Sampai'), ]) ->query(function (Builder $query, array $data): Builder { return $query ->when($data['from'] ?? null, fn ($q, $from) => $q->whereDate('payment_date', '>=', $from)) ->when($da ÔÇª
+  [form/table] }), Tables\Filters\SelectFilter::make('method')->label('Metode')->options(Payment::METHODS), ]) ->actions([ Tables\Actions\ViewAction::make()->modalWidth('5xl'), ]) ->defaultSort('payment_date', 'desc')
+  [metode] canCreate: return false;
+
+==============================================================================
+FILE: app/Filament/Resources/ProductResource.php
+==============================================================================
+  navigationGroup:         'Master Data'
+  navigationLabel:         'Produk Jadi'
+  navigationIcon:          'heroicon-o-archive-box'
+  modelLabel:              'Produk'
+  pluralModelLabel:        'Produk Jadi'
+  kelas:                   ProductResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Identitas Produk')->columns(3)->schema([ Forms\Components\TextInput::make('sku')->label('SKU')->required()->unique(ignoreRecord: true), Forms\Components\TextInput::make('name')->label('Nama Produk')->required()->columnSpan(2), Forms\Components\Select::make('category')->label('Kategori')->options([ 'CORE' => 'Honeyco ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('sku')->label('SKU')->searchable(), Tables\Columns\TextColumn::make('name')->label('Nama')->searchable(), Tables\Columns\TextColumn::make('category')->label('Kategori')->badge(), Tables\Columns\TextColumn::make('unit.code')->label('Satuan'), Tables\Columns\TextColumn::make('length_mm')->label('P (mm)'), Tab ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/ProductionLineResource.php
+==============================================================================
+  navigationGroup:         'Master Data'
+  navigationLabel:         'Lini Produksi & Mesin'
+  navigationIcon:          'heroicon-o-cog-6-tooth'
+  modelLabel:              'Lini Produksi'
+  pluralModelLabel:        'Lini Produksi'
+  kelas:                   ProductionLineResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Identitas Lini')->columns(3)->schema([ Forms\Components\TextInput::make('code')->label('Kode Lini')->required()->unique(ignoreRecord: true), Forms\Components\TextInput::make('name')->label('Nama Lini')->required()->columnSpan(2), Forms\Components\Select::make('process_type')->label('Jenis Proses') ->options(self::PR ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('code')->label('Kode')->searchable(), Tables\Columns\TextColumn::make('name')->label('Nama Lini')->searchable(), Tables\Columns\TextColumn::make('process_type')->label('Proses')->badge() ->formatStateUsing(fn (string $state) => self::PROCESS_OPTIONS[$state] ?? $state), Tables\Columns\TextColumn::make('stand ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/ProductionLogResource.php
+==============================================================================
+  navigationGroup:         'Perencanaan & Produksi'
+  navigationLabel:         'Laporan Produksi'
+  navigationIcon:          'heroicon-o-chart-bar-square'
+  modelLabel:              'Laporan Produksi'
+  pluralModelLabel:        'Laporan Produksi'
+  kelas:                   ProductionLogResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Laporan Shift')->columns(3)->schema([ Forms\Components\Select::make('work_order_id')->label('SPK') ->relationship('workOrder', 'number')->searchable()->preload()->required()->live() ->afterStateUpdated(function (?string $state, Set $set) { $workOrder = static::selectedWorkOrder($state)
+  [form/table] }) ->helperText('Shift, mesin/lini, dan tanggal terisi otomatis dari SPK yang dipilih dan masih bisa disesuaikan.'), Forms\Components\DatePicker::make('log_date')->label('Tanggal')->default(now())->required(), Forms\Components\Select::make('shift')->label('Shift')->options([ 'SHIFT_1' => 'Shift 1 (00:00-08:00)', 'SHIFT_2' => 'Shift 2 (08:00-16:00)', 'SHIFT_3' => 'Shift 3 (16:00-24:00)', ])->default('SHIFT_1')->requir ÔÇª
+  [form/table] }), Forms\Components\Section::make('Spesifikasi Ukuran & Material') ->description(function (Get $get) { $process = static::machineProcessType($get)
+  [form/table] }) ->columns(3) ->visible(fn (Get $get) => filled(static::machineProcessType($get)) && static::machineProcessType($get) !== 'PRESS') ->schema(fn (Get $get) => static::machineSpecFields(static::machineProcessType($get))), Forms\Components\Section::make('Hasil Produksi & Waste (kg)')->columns(3)->schema([ Forms\Components\TextInput::make('good_qty') ->label(fn (Get $get) => 'Hasil FG ('.static::unitLabel($get('work_ord ÔÇª
+  [form/table] }), Forms\Components\Textarea::make('diff_reason') ->label('Alasan Selisih (wajib bila selisih > 5%)') ->columnSpanFull() ->visible(function (Get $get) { $balance = ProductionLog::massBalanceFor([ 'machine_name' => $get('machine_name'), 'core_paper_used_kg' => $get('core_paper_used_kg'), 'skin_paper_used_kg' => $get('skin_paper_used_kg'), 'glue_used_kg' => $get('glue_used_kg'), 'good_weight_kg' => $get('good_weight_k ÔÇª
+  [form/table] foreach (static::dimensionFields($process) as [$name, $label, $default]) { $fields[] = Forms\Components\TextInput::make('machine_data.'.$name) ->label($label) ->numeric() ->step('0.01') ->default($default)
+  [form/table] } if ($process === 'SLITTING') { $fields[] = Forms\Components\Repeater::make('machine_data.slitting_cuts') ->label('Rincian Hasil Potongan Slitting') ->helperText('Satu roll jumbo bisa dipotong menjadi beberapa ukuran lebar untuk stok bahan baku Mesin Siku.') ->addActionLabel('Tambah Ukuran Potong') ->defaultItems(1) ->columns(3) ->schema([ Forms\Components\TextInput::make('width_mm')->label('Lebar Potong (mm)')->num ÔÇª
+  [form/table] $fields[] = Forms\Components\Placeholder::make('slitting_cuts_summary') ->label('Total Hasil Potongan') ->columnSpanFull() ->content(function (Get $get) { $cuts = collect($get('machine_data.slitting_cuts') ?? [])
+  [form/table] $select = fn (string $name, string $label, array $choices) => Forms\Components\Select::make('machine_data.'.$name) ->label($label) ->options($choices) ->searchable() ->placeholder('-')
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('log_date')->label('Tanggal')->date('d/m/Y')->sortable(), Tables\Columns\TextColumn::make('batch_number')->label('Batch') ->searchable()->copyable()->placeholder('ÔÇö') ->description('Klik untuk membuka kartu batch + QR') ->url(fn (ProductionLog $record) => $record->batch_number ? BatchDetail::getUrl(['batc ÔÇª
+  [form/table] } }), Tables\Actions\Action::make('post')->label('Posting')->icon('heroicon-o-check-circle') ->color('success')->requiresConfirmation() ->visible(fn (ProductionLog $record) => $record->status === 'DRAFT') ->action(function (ProductionLog $record) { try { app(WorkOrderService::class)->postProductionLog($record)
+  [form/table] Notification::make()->title('Laporan diposting, stok bahan & FG diperbarui')->success()->send()
+  [form/table] } catch (\Throwable $e) { Notification::make()->title('Gagal posting')->body($e->getMessage())->danger()->send()
+  -- aksi --
+    make('downtimeEvents') ->relationship() ->label('Kejadian') ->addActionLabel('Tambah Kejadian Downtime') ->defaultItems(0) ->columns(5) ->schema([ Forms\Components\TimePicker::make('started_at')->label('Jam Mulai')->seconds(false), Forms\Components\TextInput::make('minutes')->label('Menit')->numeric()->minValue(0)->required(), Forms\Components\Select::make('category')->label('Kategori') ->options(ProductionLog::DOWNTIME_CATEGORIES) ->requi ÔÇª
+    make('machine_data.slitting_cuts') ->label('Rincian Hasil Potongan Slitting') ->helperText('Satu roll jumbo bisa dipotong menjadi beberapa ukuran lebar untuk stok bahan baku Mesin Siku.') ->addActionLabel('Tambah Ukuran Potong') ->defaultItems(1) ->columns(3) ->schema([ Forms\Components\TextInput::make('width_mm')->label('Lebar Potong (mm)')->numeric()->required(), Forms\Components\TextInput::make('qty_roll')->label('Jumlah Roll')->numeric()->default( ÔÇª
+    make('label') ->label('Label QR') ->icon('heroicon-o-qr-code') ->color('gray') ->url(fn (ProductionLog $record) => route('production-logs.label', $record)) ->openUrlInNewTab(), Tables\Actions\Action::make('pdf') ->label('Cetak PDF') ->icon('heroicon-o-printer') ->color('gray') ->url(fn (ProductionLog $record) => route('production-logs.pdf', $record)) ->openUrlInNewTab(), Tables\Actions\ViewAction::make()->label('Lihat')->modalWidt ÔÇª
+    make('post') ->label('Posting')->icon('heroicon-o-check-circle') ->color('success')->requiresConfirmation() ->visible(fn (ProductionLog $record) => $record->status === 'DRAFT') ->action(function (ProductionLog $record) { try { app(WorkOrderService::class)->postProductionLog($record)
+
+==============================================================================
+FILE: app/Filament/Resources/PurchaseOrderResource.php
+==============================================================================
+  navigationGroup:         'Pengadaan'
+  navigationLabel:         'Purchase Order'
+  navigationIcon:          'heroicon-o-shopping-bag'
+  modelLabel:              'Purchase Order'
+  pluralModelLabel:        'Purchase Order'
+  kelas:                   PurchaseOrderResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Data PO')->columns(3)->schema([ Forms\Components\TextInput::make('number')->label('No. PO') ->default(fn () => app(DocumentNumberService::class)->generate('PO')) ->required()->unique(ignoreRecord: true), Forms\Components\Select::make('supplier_id')->label('Supplier') ->relationship('supplier', 'name')->searchable()- ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('number')->label('No. PO')->searchable(), Tables\Columns\TextColumn::make('supplier.name')->label('Supplier')->searchable(), Tables\Columns\TextColumn::make('order_date')->label('Tanggal')->date('d/m/Y'), Tables\Columns\TextColumn::make('items_count')->label('Item')->counts('items'), Tables\Columns\TextColu ÔÇª
+  [form/table] } }), Tables\Actions\Action::make('close') ->label('Tutup Sisa PO')->icon('heroicon-o-lock-closed')->color('warning') ->visible(fn (PurchaseOrder $record) => in_array($record->status, ['DRAFT', 'ORDERED', 'PARTIALLY_RECEIVED'], true)) ->requiresConfirmation() ->modalHeading('Tutup sisa PO') ->modalDescription('PO akan ditutup meski masih ada qty yang belum diterima. Pastikan supplier tidak akan mengirim sisanya.') -> ÔÇª
+  [form/table] Notification::make()->title('PO ditutup')->body('Sisa qty tidak lagi dianggap menunggu penerimaan.')->success()->send()
+  [form/table] } catch (\Throwable $e) { Notification::make()->title('Gagal menutup PO')->body($e->getMessage())->danger()->send()
+  [form/table] } }), Tables\Actions\Action::make('pdf')->label('PDF')->icon('heroicon-o-printer') ->url(fn (PurchaseOrder $record) => route('purchase-orders.pdf', $record))->openUrlInNewTab(), ]) ->defaultSort('created_at', 'desc')
+  -- aksi --
+    make('items') ->relationship()->label('Item Pembelian') ->columns(12)->columnSpanFull()->defaultItems(1) ->schema([ Forms\Components\Select::make('material_id')->label('Material')->columnSpan(5) ->options(fn () => Material::query()->orderBy('name')->pluck('name', 'id')) ->searchable()->required(), Forms\Components\TextInput::make('quantity')->label('Qty')->numeric()->required()->columnSpan(2)->live(onBlur: true) ->afterStateUpdate ÔÇª
+    make('close') ->label('Tutup Sisa PO')->icon('heroicon-o-lock-closed')->color('warning') ->visible(fn (PurchaseOrder $record) => in_array($record->status, ['DRAFT', 'ORDERED', 'PARTIALLY_RECEIVED'], true)) ->requiresConfirmation() ->modalHeading('Tutup sisa PO') ->modalDescription('PO akan ditutup meski masih ada qty yang belum diterima. Pastikan supplier tidak akan mengirim sisanya.') ->form([ Forms\Components\Textarea::make('rea ÔÇª
+    make('pdf') ->label('PDF')->icon('heroicon-o-printer') ->url(fn (PurchaseOrder $record) => route('purchase-orders.pdf', $record))->openUrlInNewTab(), ]) ->defaultSort('created_at', 'desc')
+
+==============================================================================
+FILE: app/Filament/Resources/QuotationResource.php
+==============================================================================
+  navigationGroup:         'Penjualan'
+  navigationLabel:         'Quotation & HPP'
+  navigationIcon:          'heroicon-o-document-text'
+  modelLabel:              'Quotation'
+  pluralModelLabel:        'Quotation'
+  kelas:                   QuotationResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Data Quotation')->columns(4)->schema([ Forms\Components\TextInput::make('number')->label('No. Quotation') ->default(fn () => app(DocumentNumberService::class)->generate('QT')) ->required()->unique(ignoreRecord: true), Forms\Components\Select::make('customer_id')->label('Customer') ->relationship('customer', 'name')- ÔÇª
+  [form/table] }), Forms\Components\Select::make('product_id')->label('Produk (opsional)')->columnSpan(3) ->relationship('product', 'name')->searchable()->preload(), Forms\Components\Select::make('cell_code')->label('Kode Cell')->columnSpan(2) ->options(collect(config('honeycomb.cells'))->mapWithKeys( fn ($cell) => [$cell['code'] => "{$cell['code']} ({$cell['cell_size_mm']} mm)"] )->all())->default('BL')->live() ->afterStateUpdated ÔÇª
+  [form/table] }), Forms\Components\TextInput::make('cell_size_mm')->label('Ukuran Cell (mm)')->numeric()->columnSpan(2)->live(onBlur: true) ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateItem($get, $set)), Forms\Components\TextInput::make('length_mm')->label('Panjang (mm)')->numeric()->columnSpan(2)->live(onBlur: true) ->required(fn (Get $get) => $get('product_category') !== 'CORE') ->disabled(fn (Get $get) => $ ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('number')->label('No. Quotation')->searchable(), Tables\Columns\TextColumn::make('customer.name')->label('Customer')->searchable(), Tables\Columns\TextColumn::make('quote_date')->label('Tanggal')->date('d/m/Y'), Tables\Columns\TextColumn::make('items_count')->label('Item')->counts('items'), Tables\Columns\T ÔÇª
+  [form/table] } }), Tables\Actions\Action::make('pdf')->label('PDF')->icon('heroicon-o-printer')->color('danger') ->url(fn (Quotation $record) => route('quotations.pdf', $record))->openUrlInNewTab(), Tables\Actions\Action::make('convert')->label('Jadikan SO')->icon('heroicon-o-arrow-right-circle') ->color('success')->requiresConfirmation() ->visible(fn (Quotation $record) => $record->status !== 'CONVERTED') ->action(function (Quot ÔÇª
+  [form/table] Notification::make()->title("Sales Order {$order->number} dibuat")->success()->send()
+  [form/table] } catch (\Throwable $e) { Notification::make()->title('Gagal konversi')->body($e->getMessage())->danger()->send()
+  -- aksi --
+    make('items') ->relationship() ->label('Item & Spesifikasi Teknis') ->columns(12) ->columnSpanFull() ->defaultItems(1) ->collapsible() ->itemLabel(fn (array $state) => ($state['description'] ?? 'Item').' ÔÇö '.($state['quantity'] ?? 0).' '.($state['unit'] ?? '')) ->schema([ Forms\Components\TextInput::make('description')->label('Deskripsi')->required()->columnSpan(6) ->helperText('Terisi otomatis dari spesifikasi di bawah (masih b ÔÇª
+    make('pdf') ->label('PDF')->icon('heroicon-o-printer')->color('danger') ->url(fn (Quotation $record) => route('quotations.pdf', $record))->openUrlInNewTab(), Tables\Actions\Action::make('convert')->label('Jadikan SO')->icon('heroicon-o-arrow-right-circle') ->color('success')->requiresConfirmation() ->visible(fn (Quotation $record) => $record->status !== 'CONVERTED') ->action(function (Quotation $record) { try { $order = app(Sale ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/SalesOrderResource.php
+==============================================================================
+  navigationGroup:         'Penjualan'
+  navigationLabel:         'Sales Order'
+  navigationIcon:          'heroicon-o-shopping-cart'
+  modelLabel:              'Sales Order'
+  pluralModelLabel:        'Sales Order'
+  kelas:                   SalesOrderResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Data Pesanan')->columns(3)->schema([ Forms\Components\TextInput::make('number')->label('No. SO') ->default(fn () => app(DocumentNumberService::class)->generate('SO')) ->required()->unique(ignoreRecord: true), Forms\Components\Select::make('customer_id')->label('Customer') ->relationship('customer', 'name')->searchab ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->modifyQueryUsing(fn ($query) => $query ->withSum('items', 'quantity') ->withSum('items', 'produced_quantity')) ->columns([ Tables\Columns\TextColumn::make('number')->label('No. SO')->searchable(), Tables\Columns\TextColumn::make('customer.name')->label('Customer')->searchable(), Tables\Columns\TextColumn::make('order_date')->label('Tanggal')->date( ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/StockMovementResource.php
+==============================================================================
+  navigationGroup:         'Gudang & Logistik'
+  navigationLabel:         'Kartu Stok (Ledger)'
+  navigationIcon:          'heroicon-o-arrows-right-left'
+  modelLabel:              'Mutasi Stok'
+  pluralModelLabel:        'Mutasi Stok'
+  kelas:                   StockMovementResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Select::make('item_type')->label('Jenis Item')->options([ 'MATERIAL' => 'Material', 'PRODUCT' => 'Produk Jadi', ])->required(), Forms\Components\TextInput::make('item_id')->label('ID Item')->numeric()->required(), Forms\Components\Select::make('type')->label('Tipe Mutasi')->options([ 'IN' => 'Masuk', 'OUT' => 'Keluar', 'ADJUSTMENT ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('created_at')->label('Waktu')->dateTime('d/m/Y H:i')->sortable(), Tables\Columns\TextColumn::make('item_type')->label('Jenis')->badge(), Tables\Columns\TextColumn::make('item_label')->label('Item') ->state(fn (StockMovement $record) => $record->itemLabel())->searchable(false), Tables\Columns\TextColumn::mak ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/SupplierDeliveryMemoResource.php
+==============================================================================
+  navigationGroup:         'Pengadaan'
+  navigationLabel:         'Memo Pengiriman'
+  navigationSort:          3
+  navigationIcon:          'heroicon-o-truck'
+  modelLabel:              'Memo Pengiriman'
+  pluralModelLabel:        'Memo Pengiriman'
+  kelas:                   SupplierDeliveryMemoResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Data Memo')->columns(3)->schema([ Forms\Components\TextInput::make('number')->label('No. Memo') ->default(fn () => app(DocumentNumberService::class)->generate('MDP')) ->required()->unique(ignoreRecord: true), Forms\Components\Select::make('purchase_order_id')->label('Purchase Order') ->options(fn (?SupplierDeliveryM ÔÇª
+  [form/table] if ($rows === []) { Notification::make() ->title('Tidak ada item yang bisa diminta') ->body('Semua material Paper Roll pada PO ini sudah diminta pada memo aktif lain atau sudah diterima.') ->warning() ->send()
+  [form/table] } }), Forms\Components\DatePicker::make('memo_date')->label('Tanggal Memo')->default(now())->required(), Forms\Components\DatePicker::make('requested_delivery_date')->label('Tanggal Diminta Datang'), Forms\Components\TextInput::make('pic_name')->label('PIC Supplier'), Forms\Components\TextInput::make('pic_phone')->label('Telepon PIC'), Forms\Components\TextInput::make('vehicle_info')->label('Info Armada') ->helperTex ÔÇª
+  [form/table] }), Forms\Components\TextInput::make('notes')->label('Catatan')->columnSpan(4), ]), ])
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('number')->label('No. Memo')->searchable(), Tables\Columns\TextColumn::make('supplier.name')->label('Supplier')->searchable()->limit(30), Tables\Columns\TextColumn::make('purchaseOrder.number')->label('PO')->searchable(), Tables\Columns\TextColumn::make('memo_date')->label('Tanggal')->date('d/m/Y'), Tables\ ÔÇª
+  [form/table] Notification::make()->title('Memo ditandai terkirim')->success()->send()
+  [form/table] } catch (\Throwable $e) { Notification::make()->title('Gagal mengirim memo')->body($e->getMessage())->danger()->send()
+  [form/table] } }), Tables\Actions\Action::make('close') ->label('Tutup')->icon('heroicon-o-lock-closed')->color('warning') ->visible(fn (SupplierDeliveryMemo $record) => in_array($record->status, ['SENT', 'RECEIVED'], true) && (auth()->user()?->can('update', $record) ?? false)) ->form([ Forms\Components\Textarea::make('reason')->label('Alasan penutupan')->rows(2) ->placeholder('Contoh: sisa qty tidak jadi dikirim supplier'), ]) - ÔÇª
+  [form/table] Notification::make()->title('Memo ditutup')->success()->send()
+  [form/table] } catch (\Throwable $e) { Notification::make()->title('Gagal menutup memo')->body($e->getMessage())->danger()->send()
+  [form/table] } }), Tables\Actions\Action::make('cancel') ->label('Batal')->icon('heroicon-o-x-circle')->color('danger') ->visible(fn (SupplierDeliveryMemo $record) => in_array($record->status, ['DRAFT', 'SENT'], true) && (auth()->user()?->can('update', $record) ?? false)) ->requiresConfirmation() ->modalHeading('Batalkan memo') ->form([ Forms\Components\Textarea::make('reason')->label('Alasan pembatalan')->rows(2)->required(), ]) ÔÇª
+  [form/table] Notification::make()->title('Memo dibatalkan')->success()->send()
+  [form/table] } catch (\Throwable $e) { Notification::make()->title('Gagal membatalkan memo')->body($e->getMessage())->danger()->send()
+  [form/table] } }), Tables\Actions\Action::make('pdf')->label('PDF')->icon('heroicon-o-printer') ->url(fn (SupplierDeliveryMemo $record) => route('supplier-delivery-memos.pdf', $record)) ->openUrlInNewTab(), static::guardedDeleteAction(fn (SupplierDeliveryMemo $record) => app(SupplierDeliveryMemoService::class)->guardDelete($record)), ]) ->defaultSort('created_at', 'desc')
+  -- aksi --
+    make('items') ->label('Item Diminta (Paper Roll)') ->columns(12)->columnSpanFull()->defaultItems(0) ->schema([ Forms\Components\Hidden::make('purchase_order_item_id'), Forms\Components\Select::make('material_id')->label('Material')->columnSpan(5) ->options(fn () => Material::query() ->where('category', 'PAPER_ROLL') ->orderBy('name') ->pluck('name', 'id')) ->disabled()->dehydrated()->required(), Forms\Components\TextInput::make('q ÔÇª
+    make('send') ->label('Kirim')->icon('heroicon-o-paper-airplane')->color('info') ->visible(fn (SupplierDeliveryMemo $record) => $record->isDraft() && (auth()->user()?->can('update', $record) ?? false)) ->requiresConfirmation() ->modalHeading('Kirim memo ke supplier') ->modalDescription('Status memo berubah menjadi Terkirim dan isinya tidak dapat diubah lagi.') ->action(function (SupplierDeliveryMemo $record) { try { app(SupplierDe ÔÇª
+    make('close') ->label('Tutup')->icon('heroicon-o-lock-closed')->color('warning') ->visible(fn (SupplierDeliveryMemo $record) => in_array($record->status, ['SENT', 'RECEIVED'], true) && (auth()->user()?->can('update', $record) ?? false)) ->form([ Forms\Components\Textarea::make('reason')->label('Alasan penutupan')->rows(2) ->placeholder('Contoh: sisa qty tidak jadi dikirim supplier'), ]) ->action(function (SupplierDeliveryMemo $rec ÔÇª
+    make('cancel') ->label('Batal')->icon('heroicon-o-x-circle')->color('danger') ->visible(fn (SupplierDeliveryMemo $record) => in_array($record->status, ['DRAFT', 'SENT'], true) && (auth()->user()?->can('update', $record) ?? false)) ->requiresConfirmation() ->modalHeading('Batalkan memo') ->form([ Forms\Components\Textarea::make('reason')->label('Alasan pembatalan')->rows(2)->required(), ]) ->action(function (SupplierDeliveryMemo $re ÔÇª
+    make('pdf') ->label('PDF')->icon('heroicon-o-printer') ->url(fn (SupplierDeliveryMemo $record) => route('supplier-delivery-memos.pdf', $record)) ->openUrlInNewTab(), static::guardedDeleteAction(fn (SupplierDeliveryMemo $record) => app(SupplierDeliveryMemoService::class)->guardDelete($record)), ]) ->defaultSort('created_at', 'desc')
+
+==============================================================================
+FILE: app/Filament/Resources/SupplierInvoiceResource.php
+==============================================================================
+  navigationGroup:         'Pengadaan'
+  navigationLabel:         'Invoice Supplier'
+  navigationSort:          4
+  navigationIcon:          'heroicon-o-document-currency-dollar'
+  modelLabel:              'Invoice Supplier'
+  pluralModelLabel:        'Invoice Supplier'
+  kelas:                   SupplierInvoiceResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form ->schema([ Forms\Components\Section::make('Data Tagihan Supplier')->columns(3)->schema([ Forms\Components\TextInput::make('number')->label('No. Tagihan') ->default(fn () => app(DocumentNumberService::class)->generate('SUP')) ->required()->unique(ignoreRecord: true), Forms\Components\Select::make('supplier_id')->label('Supplier') ->relationship('supplier', ' ÔÇª
+  [form/table] }), Forms\Components\Select::make('purchase_order_id')->label('PO Terkait') ->options(fn (Get $get): array => PurchaseOrder::query() ->where('supplier_id', $get('supplier_id')) ->orderByDesc('id') ->pluck('number', 'id') ->all()) ->placeholder('Tanpa PO langsung') ->searchable(), Forms\Components\DatePicker::make('invoice_date')->label('Tanggal Tagihan') ->default(now())->required()->live(onBlur: true) ->afterStateUp ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('number')->label('No. Tagihan')->searchable(), Tables\Columns\TextColumn::make('supplier.name')->label('Supplier')->searchable(), Tables\Columns\TextColumn::make('purchaseOrder.number')->label('PO')->placeholder('ÔÇö'), Tables\Columns\TextColumn::make('invoice_date')->label('Tgl Tagihan')->date('d/m/Y'), Ta ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/SupplierResource.php
+==============================================================================
+  navigationGroup:         'Master Data'
+  navigationLabel:         'Supplier'
+  navigationIcon:          'heroicon-o-building-office-2'
+  modelLabel:              'Supplier'
+  pluralModelLabel:        'Supplier'
+  kelas:                   SupplierResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\TextInput::make('code')->label('Kode Supplier')->required()->unique(ignoreRecord: true), Forms\Components\TextInput::make('name')->label('Nama Supplier')->required(), Forms\Components\TextInput::make('npwp')->label('NPWP'), Forms\Components\TextInput::make('payment_term_days')->label('Termin (hari)')->numeric()->default(30), Forms ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('code')->label('Kode')->searchable(), Tables\Columns\TextColumn::make('name')->label('Nama')->searchable(), Tables\Columns\TextColumn::make('payment_term_days')->label('TOP (hari)'), Tables\Columns\TextColumn::make('phone')->label('Telepon'), Tables\Columns\IconColumn::make('is_active')->label('Aktif')->boo ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/UnitResource.php
+==============================================================================
+  navigationGroup:         'Master Data'
+  navigationLabel:         'Satuan'
+  navigationIcon:          'heroicon-o-scale'
+  modelLabel:              'Satuan'
+  pluralModelLabel:        'Satuan'
+  kelas:                   UnitResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\TextInput::make('code') ->label('Kode Satuan') ->required() ->maxLength(12) ->unique(ignoreRecord: true) ->placeholder('KG, ROLL, M2, PCS, DRUM'), Forms\Components\TextInput::make('name') ->label('Nama Satuan') ->required() ->maxLength(255), ])
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('code')->label('Kode')->searchable()->sortable(), Tables\Columns\TextColumn::make('name')->label('Nama')->searchable(), Tables\Columns\TextColumn::make('materials_count')->label('Jumlah Material')->counts('materials'), ]) ->actions([ Tables\Actions\ViewAction::make()->modalWidth('3xl'), Tables\Actions\EditA ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/UserResource.php
+==============================================================================
+  navigationGroup:         'Pengaturan'
+  navigationLabel:         'Pengguna'
+  navigationIcon:          'heroicon-o-users'
+  modelLabel:              'Pengguna'
+  pluralModelLabel:        'Pengguna'
+  kelas:                   UserResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form ->schema([ Forms\Components\TextInput::make('name') ->label('Nama') ->required() ->maxLength(255), Forms\Components\TextInput::make('email') ->label('Email') ->email() ->required() ->unique(ignoreRecord: true) ->maxLength(255), Forms\Components\TextInput::make('password') ->label('Password') ->password() ->dehydrateStateUsing(fn ($state) => filled($state) ? ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('name') ->label('Nama') ->searchable(), Tables\Columns\TextColumn::make('email') ->label('Email') ->searchable(), Tables\Columns\TextColumn::make('roles.name') ->label('Role') ->badge() ->searchable(), Tables\Columns\TextColumn::make('created_at') ->label('Dibuat') ->dateTime('d M Y H:i') ->sortable(), ]) - ÔÇª
+
+==============================================================================
+FILE: app/Filament/Resources/WorkOrderResource.php
+==============================================================================
+  navigationGroup:         'Perencanaan & Produksi'
+  navigationLabel:         'SPK / Work Order'
+  navigationIcon:          'heroicon-o-clipboard-document-list'
+  modelLabel:              'SPK'
+  pluralModelLabel:        'SPK (Work Order)'
+  kelas:                   WorkOrderResource extends Resource
+  [form/table] public static function form(Form $form): Form { return $form->schema([ Forms\Components\Section::make('Data SPK')->columns(3)->schema([ Forms\Components\TextInput::make('number')->label('No. SPK') ->default(fn () => app(DocumentNumberService::class)->generate('WO')) ->required()->unique(ignoreRecord: true), Forms\Components\Select::make('sales_order_item_id')->label('Item Sales Order') ->relationship('salesOrderItem' ÔÇª
+  [form/table] } }) ->helperText('Hanya baris item yang sudah tersimpan di Sales Order yang bisa dipilih. Item SO dibuat lewat konversi Quotation atau PO Customer.'), Forms\Components\Select::make('product_id')->label('Produk Jadi') ->relationship('product', 'name')->searchable()->preload(), Forms\Components\TextInput::make('description')->label('Deskripsi Pekerjaan')->required()->columnSpan(2) ->helperText('Terisi otomatis dari It ÔÇª
+  [form/table] } public static function table(Table $table): Table { return $table ->columns([ Tables\Columns\TextColumn::make('number')->label('No. SPK')->searchable(), Tables\Columns\TextColumn::make('description')->label('Pekerjaan')->limit(30), Tables\Columns\TextColumn::make('productionLine.name')->label('Lini')->placeholder('-'), Tables\Columns\TextColumn::make('scheduled_date')->label('Tanggal')->date('d/m/Y'), Tables\Column ÔÇª
+  [form/table] }), Tables\Actions\Action::make('approve')->label('Approve')->icon('heroicon-o-check-badge') ->color('success')->requiresConfirmation() ->visible(fn (WorkOrder $record) => in_array($record->status, ['DRAFT', 'APPROVED'], true)) ->action(function (WorkOrder $record) { try { app(WorkOrderService::class)->approve($record)
+  [form/table] Notification::make()->title('SPK disetujui & kebutuhan material dihitung')->success()->send()
+  [form/table] } catch (\Throwable $e) { Notification::make()->title('Gagal approve')->body($e->getMessage())->danger()->send()
+  [form/table] } }), Tables\Actions\Action::make('pdf')->label('Cetak SPK')->icon('heroicon-o-printer')->color('danger') ->url(fn (WorkOrder $record) => route('work-orders.pdf', $record))->openUrlInNewTab(), static::guardedDeleteAction(function (WorkOrder $record): void { if ($record->productionLogs()->exists()) { throw new \RuntimeException('SPK sudah punya laporan produksi. Hapus laporan produksinya terlebih dahulu.')
+  -- aksi --
+    make('approve') ->label('Approve')->icon('heroicon-o-check-badge') ->color('success')->requiresConfirmation() ->visible(fn (WorkOrder $record) => in_array($record->status, ['DRAFT', 'APPROVED'], true)) ->action(function (WorkOrder $record) { try { app(WorkOrderService::class)->approve($record)
+    make('pdf') ->label('Cetak SPK')->icon('heroicon-o-printer')->color('danger') ->url(fn (WorkOrder $record) => route('work-orders.pdf', $record))->openUrlInNewTab(), static::guardedDeleteAction(function (WorkOrder $record): void { if ($record->productionLogs()->exists()) { throw new \RuntimeException('SPK sudah punya laporan produksi. Hapus laporan produksinya terlebih dahulu.')

@@ -204,8 +204,8 @@ Bila ada jeda antara menyalin dan setup, ulangi sinkronisasi data:
 
 ## 7. Tahap 5 — (Opsional) Kosongkan Dokumen Transaksi
 
-Bila komputer baru harus mulai dengan **data transaksi nol** (stok, roll, dan
-produksi tetap):
+Bila komputer baru harus mulai dengan **data transaksi nol** (stok dan roll
+tetap; SPK serta laporan produksi ikut dikosongkan):
 
 ```powershell
 # satu klik (ada konfirmasi + backup dulu)

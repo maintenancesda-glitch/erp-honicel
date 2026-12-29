@@ -39,25 +39,25 @@ class CustomerPurchaseOrderUnitTest extends TestCase
         return [$component, "mountedActionsData.0.items.{$key}"];
     }
 
-    public function test_satuan_item_otomatis_mengikuti_produk_yang_dipilih(): void
+    public function test_satuan_item_otomatis_mengikuti_jenis_barang(): void
     {
         [$component, $path] = $this->openPoForm();
 
-        $component->set("{$path}.product_id", $this->core->id);
-        $this->assertSame('M2', $component->get("{$path}.unit"));
-
-        $component->set("{$path}.product_id", $this->board->id);
+        $component->set("{$path}.item_type", 'SIKU');
         $this->assertSame('PCS', $component->get("{$path}.unit"));
+
+        $component->set("{$path}.item_type", 'HONEYCOMB');
+        $this->assertSame('M2', $component->get("{$path}.unit"));
     }
 
-    public function test_simpan_po_ditolak_bila_satuan_tidak_sesuai_produk(): void
+    public function test_simpan_po_ditolak_bila_satuan_tidak_sesuai_jenis_barang(): void
     {
         [$component, $path] = $this->openPoForm();
 
         $component
-            ->set("{$path}.product_id", $this->board->id)
+            ->set("{$path}.item_type", 'HONEYCOMB')
             ->set("{$path}.description", 'Papan uji')
-            ->set("{$path}.unit", 'M2')
+            ->set("{$path}.unit", 'PCS')
             ->set('mountedActionsData.0.number', 'PO/UNIT/1')
             ->set('mountedActionsData.0.customer_id', Customer::firstOrFail()->id)
             ->call('callMountedAction');
@@ -66,12 +66,12 @@ class CustomerPurchaseOrderUnitTest extends TestCase
         $this->assertSame(0, CustomerPurchaseOrder::count());
     }
 
-    public function test_satuan_dari_produk_tersimpan_apa_adanya(): void
+    public function test_satuan_dari_jenis_barang_tersimpan_apa_adanya(): void
     {
         [$component, $path] = $this->openPoForm();
 
         $component
-            ->set("{$path}.product_id", $this->core->id)
+            ->set("{$path}.item_type", 'HONEYCOMB')
             ->set("{$path}.description", 'Honeycomb Core uji')
             ->set("{$path}.quantity", 4)
             ->set('mountedActionsData.0.number', 'PO/UNIT/2')

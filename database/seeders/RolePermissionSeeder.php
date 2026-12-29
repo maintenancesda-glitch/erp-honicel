@@ -108,6 +108,18 @@ class RolePermissionSeeder extends Seeder
                 'view_any_payment', 'view_payment',
                 // Manager can view and create but NOT manage roles/users
             ],
+            // Keuangan: pencatat & memantau tagihan (AR/AP) plus jejak pembayaran.
+            // Baca dokumen sumber tagihan (Sales Order, Surat Jalan, Purchase
+            // Order) sudah masuk $viewPermissions untuk seluruh role; hapus/void
+            // tagihan sengaja tidak diberikan.
+            'finance' => [
+                'view_any_invoice', 'view_invoice', 'create_invoice', 'update_invoice',
+                'view_any_supplier_invoice', 'view_supplier_invoice', 'create_supplier_invoice', 'update_supplier_invoice',
+                'view_any_payment', 'view_payment',
+                'view_any_sales_order', 'view_sales_order',
+                'view_any_delivery_order', 'view_delivery_order',
+                'view_any_purchase_order', 'view_purchase_order',
+            ],
         ];
 
         foreach ($roles as $roleName => $rolePermissions) {

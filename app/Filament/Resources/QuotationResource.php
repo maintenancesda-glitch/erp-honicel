@@ -18,12 +18,12 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 
 class QuotationResource extends Resource
 {
     use HasGuardedDelete;
-
     use RecalculatesHoneycombItem;
 
     protected static ?string $model = Quotation::class;
@@ -95,8 +95,6 @@ class QuotationResource extends Resource
 
                             static::recalculateItem($get, $set);
                         }),
-                    Forms\Components\Select::make('product_id')->label('Produk (opsional)')->columnSpan(3)
-                        ->relationship('product', 'name')->searchable()->preload(),
 
                     Forms\Components\Select::make('cell_code')->label('Kode Cell')->columnSpan(2)
                         ->options(collect(config('honeycomb.cells'))->mapWithKeys(
@@ -250,15 +248,15 @@ class QuotationResource extends Resource
                 Tables\Actions\Action::make('convert')->label('Jadikan SO')->icon('heroicon-o-arrow-right-circle')
                     ->color('success')->requiresConfirmation()
                     ->visible(fn (Quotation $record) => $record->status !== 'CONVERTED')
-                                            ->action(function (Quotation $record) {
-                            try {
-                                $order = app(SalesOrderService::class)->createFromQuotation($record);
-                                Notification::make()->title("Sales Order {$order->number} dibuat")->success()->send();
-                                \Illuminate\Support\Facades\Log::info('Quotation converted to SO', ['quotation_id' => $record->id, 'so_number' => $order->number]);
-                            } catch (\Throwable $e) {
-                                Notification::make()->title('Gagal konversi')->body($e->getMessage())->danger()->send();
-                                \Illuminate\Support\Facades\Log::error('Quotation to SO failed', ['quotation_id' => $record->id, 'error' => $e->getMessage()]);
-                            }
+                    ->action(function (Quotation $record) {
+                        try {
+                            $order = app(SalesOrderService::class)->createFromQuotation($record);
+                            Notification::make()->title("Sales Order {$order->number} dibuat")->success()->send();
+                            Log::info('Quotation converted to SO', ['quotation_id' => $record->id, 'so_number' => $order->number]);
+                        } catch (\Throwable $e) {
+                            Notification::make()->title('Gagal konversi')->body($e->getMessage())->danger()->send();
+                            Log::error('Quotation to SO failed', ['quotation_id' => $record->id, 'error' => $e->getMessage()]);
+                        }
                     }),
             ])
             ->defaultSort('created_at', 'desc');

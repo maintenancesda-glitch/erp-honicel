@@ -8,7 +8,9 @@ use App\Models\DeliveryOrderItem;
 use App\Models\Product;
 use App\Models\SalesOrderItem;
 use App\Models\StockMovement;
+use App\Models\Unit;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -242,8 +244,9 @@ class CustomerPurchaseOrderStatusService
      *
      * Alur Quotation → Sales Order tidak menempelkan produk master, sehingga
      * mutasi stok (PRODUCTION_OUTPUT saat produksi, OUT saat kirim) tidak
-     * pernah tercatat. Cocokkan spesifikasi dulu, lalu fallback ke kategori
-     * produk (produk master bersifat generik per kategori).
+     * pernah tercatat. Cocokkan spesifikasi dulu, lalu jatuh ke produk generik
+     * kategorinya; bila kategorinya belum punya produk, satu baris generik
+     * dibuat otomatis supaya stok tetap tercatat.
      */
     public function resolveProductFor(SalesOrderItem $item): ?Product
     {
@@ -265,18 +268,96 @@ class CustomerPurchaseOrderStatusService
             }
         }
 
-        return $exact->first() ?? $base()->orderBy('id')->first();
+        return $exact->first()
+            ?? $base()->orderBy('id')->first()
+            ?? $this->provisionProduct($category);
     }
 
-    /** Produk yang cocok dengan spesifikasi item (dari model maupun state form). @return Collection<int, Product> */
-    public function productsForSpec(array $spec): Collection
+    /**
+     * Produk generik untuk satu kategori; dibuat otomatis bila belum ada.
+     */
+    public function productForCategory(string $category): ?Product
+    {
+        if ($category === '') {
+            return null;
+        }
+
+        return Product::query()
+            ->where('category', $category)
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->first()
+            ?? $this->provisionProduct($category);
+    }
+
+    /**
+     * Buat satu baris produk generik per kategori (tanpa spek ukuran).
+     * Hanya kategori yang dikenal master yang dibuat; satuan mengikuti
+     * `Product::CATEGORY_UNIT_CODES` dengan cadangan PCS/SET/m².
+     */
+    private function provisionProduct(string $category): ?Product
+    {
+        if (! array_key_exists($category, Product::CATEGORY_LABELS)) {
+            return null;
+        }
+
+        $unit = $this->defaultUnitForCategory($category);
+
+        if (! $unit) {
+            return null;
+        }
+
+        try {
+            return Product::create([
+                'sku' => strtoupper($category),
+                'name' => Product::CATEGORY_LABELS[$category],
+                'category' => $category,
+                'unit_id' => $unit->id,
+                'is_active' => true,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // Baris yang sama baru dibuat proses lain; pakai baris itu.
+            return Product::query()
+                ->where('category', $category)
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->first();
+        }
+    }
+
+    private function defaultUnitForCategory(string $category): ?Unit
+    {
+        $codes = array_unique(array_merge(
+            Product::CATEGORY_UNIT_CODES[$category] ?? [],
+            ['PCS', 'SET', 'M2']
+        ));
+
+        foreach ($codes as $code) {
+            $unit = Unit::query()->where('code', $code)->first();
+
+            if ($unit) {
+                return $unit;
+            }
+        }
+
+        return Unit::query()->orderBy('id')->first();
+    }
+
+    /**
+     * Produk yang cocok persis dengan spesifikasi item (dari model maupun
+     * state form) — tanpa fallback kategori. Dipakai validasi satuan supaya
+     * aturan lama tidak berubah.
+     *
+     * @return Collection<int, Product>
+     */
+    private function matchingProductsForSpec(array $spec): Collection
     {
         if (! empty($spec['product_id'])) {
             return Product::query()->whereKey($spec['product_id'])->get();
         }
 
         $query = Product::query()
-            ->where('category', $this->categoryForItemType((string) ($spec['item_type'] ?? '')))
+            ->where('category', $this->categoryForSpec($spec))
             ->where('is_active', true);
 
         foreach (['thickness_mm', 'length_mm', 'width_mm'] as $column) {
@@ -296,12 +377,55 @@ class CustomerPurchaseOrderStatusService
     }
 
     /**
+     * Produk untuk spesifikasi item: yang cocok spek lebih dulu, lalu semua
+     * produk aktif se-kategori (master produk kini generik per jenis).
+     *
+     * @return Collection<int, Product>
+     */
+    public function productsForSpec(array $spec): Collection
+    {
+        $exact = $this->matchingProductsForSpec($spec);
+
+        if ($exact->isNotEmpty()) {
+            return $exact;
+        }
+
+        return $this->categoryProducts($this->categoryForSpec($spec));
+    }
+
+    /** Semua produk aktif satu kategori. @return Collection<int, Product> */
+    private function categoryProducts(string $category): Collection
+    {
+        if ($category === '') {
+            return Product::query()->whereKey(0)->get();
+        }
+
+        return Product::query()
+            ->where('category', $category)
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get();
+    }
+
+    /** Kategori produk dari spesifikasi: `product_category` dulu, baru `item_type`. */
+    private function categoryForSpec(array $spec): string
+    {
+        $category = (string) ($spec['product_category'] ?? '');
+
+        if ($category !== '') {
+            return $category;
+        }
+
+        return $this->categoryForItemType((string) ($spec['item_type'] ?? ''));
+    }
+
+    /**
      * Satuan yang seharusnya dipakai item: mengikuti produk yang dipilih, atau
      * satu-satunya satuan dari produk yang cocok dengan spesifikasi.
      */
     public function expectedUnitForSpec(array $spec): ?string
     {
-        $units = $this->productsForSpec($spec)
+        $units = $this->matchingProductsForSpec($spec)
             ->map(fn (Product $product) => $product->unit?->code)
             ->filter()->unique();
 
@@ -319,7 +443,7 @@ class CustomerPurchaseOrderStatusService
             return null;
         }
 
-        $products = $this->productsForSpec($spec);
+        $products = $this->matchingProductsForSpec($spec);
         if ($products->isEmpty()) {
             return null;
         }

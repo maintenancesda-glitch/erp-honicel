@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CustomerPurchaseOrder;
 use App\Models\DeliveryOrder;
 use App\Models\Invoice;
+use App\Models\PressBsForm;
 use App\Models\ProductionLog;
 use App\Models\PurchaseOrder;
 use App\Models\Quotation;
@@ -44,6 +45,19 @@ class PdfController extends Controller
         return Pdf::loadView('pdf.production-log', ['log' => $productionLog])
             ->setPaper('a4', 'portrait')
             ->stream($this->filename('LaporanProduksi', $productionLog->workOrder?->number ?? 'log-'.$productionLog->id));
+    }
+
+    /**
+     * Form Press BS — dokumen pengisian manual operator (bobot tiap bal).
+     */
+    public function pressBsForm(PressBsForm $pressBsForm)
+    {
+        return Pdf::loadView('pdf.press-bs-form', ['form' => $pressBsForm])
+            ->setPaper('a4', 'portrait')
+            ->stream($this->filename(
+                'FormPressBS',
+                $pressBsForm->log_date?->format('Y-m-d').'-'.$pressBsForm->machine_name
+            ));
     }
 
     public function deliveryOrder(DeliveryOrder $deliveryOrder)

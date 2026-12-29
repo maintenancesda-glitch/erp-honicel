@@ -296,6 +296,10 @@ class DatabaseSeeder extends Seeder
                 ['email' => 'manager1@honicel.co.id', 'name' => 'Manager 1'],
                 ['email' => 'manager2@honicel.co.id', 'name' => 'Manager 2'],
             ],
+            // Keuangan: satu akun dulu (tagihan AR/AP & pembayaran).
+            'finance' => [
+                ['email' => 'finance1@honicel.co.id', 'name' => 'Finance Staff 1'],
+            ],
         ];
 
         $defaultPassword = 'password';

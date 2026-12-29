@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\Material;
+use App\Models\Product;
 use App\Models\ProductionLine;
 use App\Models\ProductionLog;
+use App\Models\StockMovement;
 use App\Models\WorkOrder;
 use Illuminate\Support\Collection;
 
@@ -602,6 +605,106 @@ class OeeService
             str_contains($name, 'press') => 'PRESS',
             str_contains($name, 'potong') => 'CUTTING',
             default => null,
+        };
+    }
+
+    /**
+     * Rincian waste / BS dari sekumpulan laporan produksi.
+     *
+     * Aturannya mengikuti praktik lapangan: semua waste produksi (setup, trim,
+     * BS) bisa dipress ball KECUALI waste Mesin Siku dan paper core
+     * (selongsong inti roll) yang dijual curah. "Sudah dipress" dibaca dari
+     * hasil FG laporan mesin Press, sehingga laporan Press tidak dihitung
+     * dua kali sebagai waste masuk.
+     *
+     * @param  Collection<int, ProductionLog>  $logs
+     * @return array{pressable_kg: float, siku_kg: float, core_kg: float, pressed_kg: float, pressed_balls: float}
+     */
+    public function wasteBreakdown(Collection $logs): array
+    {
+        $coreRate = (float) config('honeycomb.sim_params.paper_core_pct', 1.2) / 100;
+
+        $sikuWaste = 0.0;
+        $pressableWaste = 0.0;
+        $pressedKg = 0.0;
+        $pressedBalls = 0.0;
+        $coreKg = 0.0;
+
+        foreach ($logs as $log) {
+            $process = $this->processType($log, $log->workOrder?->productionLine) ?: 'OTHER';
+            $waste = $log->totalWasteKg();
+
+            if ($process === 'PRESS') {
+                $pressedKg += (float) $log->good_weight_kg;
+                $pressedBalls += (float) $log->good_qty;
+
+                continue;
+            }
+
+            if ($process === 'ANGLEBOARD') {
+                $sikuWaste += $waste;
+            } else {
+                $pressableWaste += $waste;
+            }
+
+            if (in_array($process, ['ECK', 'LAMINATING', 'SLITTING'], true)) {
+                $coreKg += (float) $log->core_paper_used_kg * $coreRate;
+            }
+        }
+
+        return [
+            'pressable_kg' => $pressableWaste,
+            'siku_kg' => $sikuWaste,
+            'core_kg' => $coreKg,
+            'pressed_kg' => $pressedKg,
+            'pressed_balls' => $pressedBalls,
+        ];
+    }
+
+    /**
+     * Berat waste yang sudah keluar gudang (terjual) pada rentang tanggal.
+     *
+     * @param  array{0: string, 1: string}  $bounds  [tanggal awal, tanggal akhir]
+     */
+    public function soldWasteKg(array $bounds): float
+    {
+        $matchName = fn ($query) => $query->where(fn ($name) => $name
+            ->where('name', 'like', '%waste%')
+            ->orWhere('name', 'like', '%scrap%')
+            ->orWhere('name', 'like', '%baled%')
+            ->orWhere('name', 'like', '%ball%')
+            ->orWhere('name', 'like', '%bs %'));
+
+        $materialIds = Material::query()->where(fn ($query) => $matchName($query))->pluck('id');
+        $productIds = Product::query()->where(fn ($query) => $matchName($query))->pluck('id');
+
+        if ($materialIds->isEmpty() && $productIds->isEmpty()) {
+            return 0.0;
+        }
+
+        return (float) StockMovement::query()
+            ->where('type', 'OUT')
+            ->whereBetween('created_at', $bounds)
+            ->where(function ($query) use ($materialIds, $productIds) {
+                $query->where(fn ($inner) => $inner->where('item_type', 'MATERIAL')->whereIn('item_id', $materialIds))
+                    ->orWhere(fn ($inner) => $inner->where('item_type', 'PRODUCT')->whereIn('item_id', $productIds));
+            })
+            ->sum('weight_kg');
+    }
+
+    /** Label tampilan jenis proses mesin. */
+    public function processLabel(?string $process): string
+    {
+        return match ($process) {
+            'ECK' => 'ECK',
+            'LAMINATING' => 'Laminating',
+            'CUTTING' => 'Potong',
+            'CNC' => 'CNC',
+            'ASSEMBLING' => 'Assembling',
+            'ANGLEBOARD' => 'Siku',
+            'SLITTING' => 'Slitting',
+            'PRESS' => 'Press BS',
+            default => 'Lainnya',
         };
     }
 }

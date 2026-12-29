@@ -12,13 +12,13 @@
                  Penjualan : Quotation, PO Customer, Sales Order,
                              Surat Jalan, Invoice
                  Keuangan  : Pembayaran (piutang & hutang)
+                 Produksi  : SPK (work_orders), bahan SPK,
+                             laporan produksi, event downtime
 
       TETAP    - Master   : customers, suppliers, materials, products,
                             units, production_lines, machines
                  Akun     : users, roles, permissions
                  Stok     : stock_movements, material_rolls
-                 Produksi : work_orders, work_order_materials,
-                            production_logs
 
     Backup database dibuat dulu ke storage/app/backups sehingga masih bisa
     dikembalikan. Logika penghapusannya ada di artisan command
@@ -40,7 +40,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$ProjectDir = 'D:\erp-laravel-honicel',
+    [string]$ProjectDir = 'C:\erp-laravel-honicel',
     [switch]$Force,
     [switch]$NoBackup
 )
@@ -101,11 +101,11 @@ Write-Host '  DIHAPUS:' -ForegroundColor Yellow
 Info '    Pembelian : PO, Memo Pengiriman, Penerimaan Barang, Tagihan Supplier'
 Info '    Penjualan : Quotation, PO Customer, Sales Order, Surat Jalan, Invoice'
 Info '    Keuangan  : Pembayaran (piutang & hutang)'
+Info '    Produksi  : SPK, bahan SPK, laporan produksi, event downtime'
 Write-Host '  TETAP:' -ForegroundColor Green
 Info '    Master (customer, supplier, material, produk, unit, line/mesin)'
 Info '    Akun user & role'
 Info '    Stok (stock_movements, material_rolls)'
-Info '    Produksi (SPK, work_order_materials, laporan produksi)'
 Write-Host ''
 
 if (-not $Force) {

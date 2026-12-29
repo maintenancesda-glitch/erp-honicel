@@ -6,8 +6,6 @@ use App\Filament\Concerns\ExportsReportTables;
 use App\Filament\Concerns\FiltersProductionLogs;
 use App\Filament\Concerns\HasReportAccess;
 use App\Models\CustomerPurchaseOrder;
-use App\Models\Material;
-use App\Models\Product;
 use App\Models\ProductionLog;
 use App\Models\PurchaseOrder;
 use App\Models\StockMovement;
@@ -104,11 +102,9 @@ class OeeReport extends Page
     /**
      * Panel waste / BS → Press Ball → penjualan (ball vs curah).
      *
-     * Aturannya mengikuti praktik lapangan: semua waste produksi bisa dipress
-     * ball KECUALI waste Mesin Siku dan paper core (selongsong inti roll) yang
-     * dijual curah. "Sudah dipress" dibaca dari hasil FG laporan mesin Press,
-     * sedangkan "sudah dijual" dari stok keluar barang bernama waste/BS/scrap
-     * pada periode ini.
+     * Aturan hitungnya ada di OeeService::wasteBreakdown() supaya halaman OEE
+     * dan Laporan Press BS memakai sumber angka yang sama. "Sudah dijual" dari
+     * stok keluar barang bernama waste/BS/scrap pada periode ini.
      *
      * @return array<string, mixed>
      */
@@ -119,79 +115,20 @@ class OeeReport extends Page
         }
 
         $service = app(OeeService::class);
-        $coreRate = (float) config('honeycomb.sim_params.paper_core_pct', 1.2) / 100;
         $logs = $this->filteredLogsQuery()->get();
-
-        $sikuWaste = 0.0;
-        $pressableWaste = 0.0;
-        $pressedKg = 0.0;
-        $pressedBalls = 0.0;
-        $coreKg = 0.0;
-
-        foreach ($logs as $log) {
-            $process = $log->workOrder?->productionLine?->process_type
-                ?: $service->processTypeFromName((string) $log->machine_name)
-                ?: 'OTHER';
-            $waste = $log->totalWasteKg();
-
-            if ($process === 'PRESS') {
-                $pressedKg += (float) $log->good_weight_kg;
-                $pressedBalls += (float) $log->good_qty;
-
-                continue;
-            }
-
-            if ($process === 'ANGLEBOARD') {
-                $sikuWaste += $waste;
-            } else {
-                $pressableWaste += $waste;
-            }
-
-            if (in_array($process, ['ECK', 'LAMINATING', 'SLITTING'], true)) {
-                $coreKg += (float) $log->core_paper_used_kg * $coreRate;
-            }
-        }
-
-        $curahWaste = $sikuWaste + $coreKg;
+        $breakdown = $service->wasteBreakdown($logs);
 
         return $this->wasteCache = [
             'logs' => $logs->count(),
-            'pressable_kg' => $pressableWaste,
-            'pressed_kg' => $pressedKg,
-            'pressed_balls' => $pressedBalls,
-            'unpressed_kg' => max(0.0, $pressableWaste - $pressedKg),
-            'curah_kg' => $curahWaste,
-            'siku_kg' => $sikuWaste,
-            'core_kg' => $coreKg,
-            'sold_kg' => $this->soldWasteKg(),
+            'pressable_kg' => $breakdown['pressable_kg'],
+            'pressed_kg' => $breakdown['pressed_kg'],
+            'pressed_balls' => $breakdown['pressed_balls'],
+            'unpressed_kg' => max(0.0, $breakdown['pressable_kg'] - $breakdown['pressed_kg']),
+            'curah_kg' => $breakdown['siku_kg'] + $breakdown['core_kg'],
+            'siku_kg' => $breakdown['siku_kg'],
+            'core_kg' => $breakdown['core_kg'],
+            'sold_kg' => $service->soldWasteKg($this->period->bounds()),
         ];
-    }
-
-    /** Berat waste yang sudah keluar gudang (terjual) pada periode berjalan. */
-    protected function soldWasteKg(): float
-    {
-        $matchName = fn ($query) => $query->where(fn ($name) => $name
-            ->where('name', 'like', '%waste%')
-            ->orWhere('name', 'like', '%scrap%')
-            ->orWhere('name', 'like', '%baled%')
-            ->orWhere('name', 'like', '%ball%')
-            ->orWhere('name', 'like', '%bs %'));
-
-        $materialIds = Material::query()->where(fn ($query) => $matchName($query))->pluck('id');
-        $productIds = Product::query()->where(fn ($query) => $matchName($query))->pluck('id');
-
-        if ($materialIds->isEmpty() && $productIds->isEmpty()) {
-            return 0.0;
-        }
-
-        return (float) StockMovement::query()
-            ->where('type', 'OUT')
-            ->whereBetween('created_at', $this->period->bounds())
-            ->where(function ($query) use ($materialIds, $productIds) {
-                $query->where(fn ($inner) => $inner->where('item_type', 'MATERIAL')->whereIn('item_id', $materialIds))
-                    ->orWhere(fn ($inner) => $inner->where('item_type', 'PRODUCT')->whereIn('item_id', $productIds));
-            })
-            ->sum('weight_kg');
     }
 
     /**

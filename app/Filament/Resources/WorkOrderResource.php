@@ -67,8 +67,6 @@ class WorkOrderResource extends Resource
                         }
                     })
                     ->helperText('Hanya baris item yang sudah tersimpan di Sales Order yang bisa dipilih. Item SO dibuat lewat konversi Quotation atau PO Customer.'),
-                Forms\Components\Select::make('product_id')->label('Produk Jadi')
-                    ->relationship('product', 'name')->searchable()->preload(),
                 Forms\Components\TextInput::make('description')->label('Deskripsi Pekerjaan')->required()->columnSpan(2)
                     ->helperText('Terisi otomatis dari Item Sales Order yang dipilih, masih bisa diubah.'),
                 Forms\Components\Select::make('production_line_id')->label('Lini Produksi')

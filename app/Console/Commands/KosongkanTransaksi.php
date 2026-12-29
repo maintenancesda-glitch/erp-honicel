@@ -6,16 +6,20 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Mengosongkan dokumen Pembelian & Penjualan supaya komputer baru mulai
- * dengan data transaksi nol, tanpa menyentuh master, stok, dan produksi.
+ * Mengosongkan dokumen Pembelian & Penjualan serta SPK supaya komputer baru
+ * mulai dengan data transaksi nol, tanpa menyentuh master dan stok.
  */
 class KosongkanTransaksi extends Command
 {
     /**
      * Urutan anak-dulu-supaya aman walau PRAGMA foreign_keys = ON.
+     *
      * Semua rujukan dari tabel di luar daftar ini bersifat nullOnDelete /
-     * cascadeOnDelete, jadi work_orders (SPK), production_logs,
-     * stock_movements, dan material_rolls tidak ikut terhapus.
+     * cascadeOnDelete, jadi stock_movements dan material_rolls tidak ikut
+     * terhapus. Khusus produksi, `production_logs.work_order_id` NOT NULL
+     * tanpa onDelete (NO ACTION), sehingga laporan produksi harus dihapus
+     * lebih dulu sebelum work_orders (SPK) bisa dikosongkan;
+     * `production_downtime_events` mengikutinya lewat cascadeOnDelete.
      */
     private const TABLES = [
         // Piutang & Hutang (relasi morf `payable`).
@@ -38,13 +42,21 @@ class KosongkanTransaksi extends Command
         'sales_orders',
         'customer_purchase_order_items',
         'customer_purchase_orders',
+        // Alur Produksi (SPK) & laporan produksi. Urutan anak-dulu:
+        // event downtime -> laporan produksi -> bahan SPK -> SPK.
+        // Form Press BS ikut karena isinya dokumen tekanan harian operator.
+        'press_bs_forms',
+        'production_downtime_events',
+        'production_logs',
+        'work_order_materials',
+        'work_orders',
     ];
 
     protected $signature = 'transaksi:kosongkan
         {--force : Tanpa konfirmasi}
         {--no-backup : Lewati pembuatan backup database}';
 
-    protected $description = 'Kosongkan dokumen Pembelian & Penjualan (stok, roll, dan produksi tetap)';
+    protected $description = 'Kosongkan dokumen Pembelian, Penjualan, dan SPK (master & stok tetap)';
 
     public function handle(): int
     {
@@ -61,7 +73,7 @@ class KosongkanTransaksi extends Command
         $this->newLine();
 
         if (! $this->option('force')
-            && ! $this->confirm('Hapus SEMUA dokumen pembelian, penjualan, dan pembayaran?', false)) {
+            && ! $this->confirm('Hapus SEMUA dokumen pembelian, penjualan, pembayaran, SPK, dan laporan produksi?', false)) {
             $this->warn('Dibatalkan. Tidak ada data yang diubah.');
 
             return self::FAILURE;
@@ -101,7 +113,8 @@ class KosongkanTransaksi extends Command
         $this->line('  - Master : customers, suppliers, materials, products, units, production_lines, machines');
         $this->line('  - Akun   : users, roles, permissions');
         $this->line('  - Stok   : stock_movements, material_rolls');
-        $this->line('  - Produksi: work_orders, work_order_materials, production_logs');
+        $this->newLine();
+        $this->line('Ikut terhapus: SPK (work_orders), bahan SPK, laporan produksi, event downtime, Form Press BS.');
 
         return self::SUCCESS;
     }

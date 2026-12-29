@@ -50,10 +50,8 @@ class ProductionShortageQueue extends TableWidget
                     ->requiresConfirmation()
                     ->modalDescription('SPK dibuat untuk jumlah kekurangan stok, bukan seluruh qty PO.')
                     ->visible(function (CustomerPurchaseOrderItem $record) {
-                        if (! $record->product_id) {
-                            return false;
-                        }
-
+                        // Produk tidak dipilih manual lagi; stok diselesaikan
+                        // otomatis oleh resolveProductFor saat SPK diposting.
                         $soItem = SalesOrderItem::where('customer_purchase_order_item_id', $record->id)->first();
 
                         return ! $soItem || ! $soItem->workOrders()->where('status', '!=', 'CANCELLED')->exists();

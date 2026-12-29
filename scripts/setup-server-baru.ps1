@@ -20,7 +20,7 @@
 
 .PARAMETER ProjectDir
     Lokasi folder project yang sudah disalin ke komputer baru.
-    Default: D:\erp-laravel-honicel
+    Default: C:\erp-laravel-honicel
 
 .PARAMETER InstallRoot
     Lokasi pemasangan PHP & Apache. Default: C:\erp-honicel
@@ -46,7 +46,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$ProjectDir = 'D:\erp-laravel-honicel',
+    [string]$ProjectDir = 'C:\erp-laravel-honicel',
     [string]$InstallRoot = 'C:\erp-honicel',
     [string]$CloudflareToken = '',
     [string]$CloudflareTokenFile = '',
@@ -169,9 +169,9 @@ foreach ($wajib in @('.env', 'database\database.sqlite', 'public\build', 'vendor
 Ok 'File wajib lengkap (.env, database.sqlite, public\build, vendor, .htaccess).'
 
 if ($FreshData) {
-    Write-Host '  [!] -FreshData aktif: dokumen Pembelian & Penjualan akan DIHAPUS.' -ForegroundColor Yellow
-    Info '        Yang tetap: master, user/role, stok (stock_movements, material_rolls),'
-    Info '        dan produksi (SPK, laporan produksi). Backup dibuat dulu.'
+    Write-Host '  [!] -FreshData aktif: dokumen Pembelian, Penjualan, dan SPK akan DIHAPUS.' -ForegroundColor Yellow
+    Info '        Yang tetap: master, user/role, stok (stock_movements, material_rolls).'
+    Info '        Laporan produksi ikut terhapus (FK-nya ke SPK NOT NULL). Backup dibuat dulu.'
 }
 
 # Port 8000 harus bebas (IIS memakai 80, tidak bentrok).

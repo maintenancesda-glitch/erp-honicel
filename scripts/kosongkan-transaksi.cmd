@@ -3,10 +3,10 @@ REM ============================================================
 REM Kosongkan dokumen Pembelian & Penjualan di database SQLite
 REM - DIHAPUS : PO, Memo Pengiriman, Penerimaan Barang, Tagihan
 REM             Supplier, Quotation, PO Customer, Sales Order,
-REM             Surat Jalan, Invoice, Pembayaran
+REM             Surat Jalan, Invoice, Pembayaran, SPK (work order),
+REM             bahan SPK, laporan produksi, event downtime
 REM - TETAP   : master (customer/supplier/material/produk), user,
-REM             stok (stock_movements, material_rolls), produksi
-REM             (SPK, laporan produksi)
+REM             stok (stock_movements, material_rolls)
 REM
 REM Backup database dibuat dulu ke storage/app/backups.
 REM

@@ -8,6 +8,30 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
+    /**
+     * Label generik per kategori. Master produk hanya menyimpan *jenis*
+     * produk (bukan per spesifikasi); SKU & spek ukuran lengkap hidup di
+     * Laporan Produksi dan terbaca di halaman Stok Barang Jadi.
+     */
+    public const CATEGORY_LABELS = [
+        'CORE' => 'Honeycomb Core',
+        'BOARD' => 'Honeycomb Board',
+        'PALLET' => 'Paper Pallet',
+        'EDGE_PROTECTOR' => 'Edge Protector',
+        'DIE_CUT' => 'Die-Cut Packaging',
+        'PAPAN_KECIL' => 'Papan Potong Kecil',
+    ];
+
+    /** Satuan bawaan saat produk kategori dibuat otomatis. */
+    public const CATEGORY_UNIT_CODES = [
+        'CORE' => ['M2'],
+        'PALLET' => ['SET'],
+        'BOARD' => ['PCS'],
+        'EDGE_PROTECTOR' => ['PCS'],
+        'DIE_CUT' => ['PCS'],
+        'PAPAN_KECIL' => ['PCS'],
+    ];
+
     protected $fillable = [
         'sku', 'name', 'category', 'unit_id', 'length_mm', 'width_mm', 'thickness_mm',
         'cell_size_mm', 'standard_weight_kg', 'std_selling_price', 'is_active',

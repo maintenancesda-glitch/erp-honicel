@@ -116,7 +116,6 @@ class ProductionLogResource extends Resource
                     $fmt = fn (float $value) => number_format($value, 0, ',', '.').' '.$unit;
 
                     $items = [
-                        'Produk' => $workOrder->product?->name ?? '-',
                         'Pekerjaan' => $workOrder->description,
                         'Lini / Mesin' => $workOrder->productionLine?->name ?? '-',
                         'Jadwal' => ($workOrder->scheduled_date?->format('d/m/Y') ?? '-')

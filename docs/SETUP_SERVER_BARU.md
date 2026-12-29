@@ -186,8 +186,8 @@ C:\erp-honicel\php\php.exe -i | Select-String 'opcache.enable =>'
 # 5. Ekstensi wajib
 C:\erp-honicel\php\php.exe -m
 
-# 6. (Bila memakai -FreshData) dokumen harus 0, stok & produksi tetap ada
-C:\erp-honicel\php\php.exe artisan tinker --execute="printf('SO=%d WO=%d Roll=%d Mov=%d', DB::table('sales_orders')->count(), DB::table('work_orders')->count(), DB::table('material_rolls')->count(), DB::table('stock_movements')->count());"
+# 6. (Bila memakai -FreshData) dokumen & SPK harus 0, stok tetap ada
+C:\erp-honicel\php\php.exe artisan tinker --execute="printf('SO=%d WO=%d Log=%d Roll=%d Mov=%d', DB::table('sales_orders')->count(), DB::table('work_orders')->count(), DB::table('production_logs')->count(), DB::table('material_rolls')->count(), DB::table('stock_movements')->count());"
 ```
 
 ---
@@ -232,10 +232,16 @@ supaya bisa dijalankan **sendiri** atau **otomatis** lewat setup.
 | **DIHAPUS** | Pembelian: `purchase_orders(+items)`, `supplier_delivery_memos(+items)`, `goods_receipts(+items)`, `supplier_invoices` |
 | | Penjualan: `quotations(+items)`, `customer_purchase_orders(+items)`, `sales_orders(+items)`, `delivery_orders(+items)`, `invoices` |
 | | Keuangan: `payments` (piutang & hutang) |
+| | Produksi: `work_orders` (SPK), `work_order_materials`, `production_logs`, `production_downtime_events` |
 | **TETAP** | Master: `customers`, `suppliers`, `materials`, `products`, `units`, `production_lines`, `machines` |
 | | Akun: `users`, `roles`, `permissions` |
 | | Stok: `stock_movements`, `material_rolls` |
-| | Produksi: `work_orders`, `work_order_materials`, `production_logs` |
+
+> **Kenapa laporan produksi ikut dihapus?** `production_logs.work_order_id`
+> bertipe `NOT NULL` tanpa `onDelete` (NO ACTION), jadi SPK tidak bisa
+> dihapus selama laporan produksi masih menunjuk ke-nya. Bila dipaksa,
+> seluruh transaksi pengosongan dibatalkan (rollback). `production_downtime_events`
+> ikut terhapus otomatis lewat `cascadeOnDelete`.
 
 Nomor dokumen berikutnya otomatis mulai dari `0001` karena
 `DocumentNumberService` mencatat nomor per bulan.

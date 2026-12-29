@@ -1,0 +1,376 @@
+{
+  "base": "http://127.0.0.1:8000",
+  "dibuat": "2026-12-24T08:59:50.565Z",
+  "menu": [
+    {
+      "group": "Lainnya",
+      "label": "Dashboard",
+      "path": "/admin",
+      "jenisTabel": "filament",
+      "rekor": 1,
+      "kosong": false,
+      "file": "images/dashboard.png",
+      "status": "OK"
+    },
+    {
+      "group": "Master Data",
+      "label": "Faktor Cell Core",
+      "path": "/admin/core-cell-factors",
+      "jenisTabel": "filament",
+      "rekor": 9,
+      "kosong": false,
+      "file": "images/core-cell-factors.png",
+      "status": "OK"
+    },
+    {
+      "group": "Master Data",
+      "label": "Customer",
+      "path": "/admin/customers",
+      "jenisTabel": "filament",
+      "rekor": 10,
+      "kosong": false,
+      "file": "images/customers.png",
+      "status": "OK"
+    },
+    {
+      "group": "Master Data",
+      "label": "Part Mesin",
+      "path": "/admin/machine-parts",
+      "jenisTabel": "tanpa-tabel",
+      "rekor": 0,
+      "kosong": false,
+      "file": "images/machine-parts.png",
+      "status": "OK"
+    },
+    {
+      "group": "Master Data",
+      "label": "Daftar Mesin",
+      "path": "/admin/machines",
+      "jenisTabel": "filament",
+      "rekor": 10,
+      "kosong": false,
+      "file": "images/machines.png",
+      "status": "OK"
+    },
+    {
+      "group": "Master Data",
+      "label": "Material & Roll",
+      "path": "/admin/materials",
+      "jenisTabel": "filament",
+      "rekor": 10,
+      "kosong": false,
+      "file": "images/materials.png",
+      "status": "OK"
+    },
+    {
+      "group": "Master Data",
+      "label": "Lini Produksi & Mesin",
+      "path": "/admin/production-lines",
+      "jenisTabel": "filament",
+      "rekor": 10,
+      "kosong": false,
+      "file": "images/production-lines.png",
+      "status": "OK"
+    },
+    {
+      "group": "Master Data",
+      "label": "Supplier",
+      "path": "/admin/suppliers",
+      "jenisTabel": "filament",
+      "rekor": 8,
+      "kosong": false,
+      "file": "images/suppliers.png",
+      "status": "OK"
+    },
+    {
+      "group": "Master Data",
+      "label": "Satuan",
+      "path": "/admin/units",
+      "jenisTabel": "filament",
+      "rekor": 7,
+      "kosong": false,
+      "file": "images/units.png",
+      "status": "OK"
+    },
+    {
+      "group": "Master Data",
+      "label": "Data Roll Kertas",
+      "path": "/admin/material-rolls",
+      "jenisTabel": "filament",
+      "rekor": 10,
+      "kosong": false,
+      "file": "images/material-rolls.png",
+      "status": "OK"
+    },
+    {
+      "group": "Penjualan",
+      "label": "Kalkulator Simulasi HPP",
+      "path": "/admin/hpp-calculator",
+      "jenisTabel": "custom",
+      "rekor": 2,
+      "kosong": false,
+      "file": "images/hpp-calculator.png",
+      "status": "OK"
+    },
+    {
+      "group": "Penjualan",
+      "label": "Invoice",
+      "path": "/admin/invoices",
+      "jenisTabel": "tanpa-tabel",
+      "rekor": 0,
+      "kosong": false,
+      "file": "images/invoices.png",
+      "status": "OK"
+    },
+    {
+      "group": "Penjualan",
+      "label": "Quotation & HPP",
+      "path": "/admin/quotations",
+      "jenisTabel": "filament",
+      "rekor": 5,
+      "kosong": false,
+      "file": "images/quotations.png",
+      "status": "OK"
+    },
+    {
+      "group": "Penjualan",
+      "label": "Sales Order",
+      "path": "/admin/sales-orders",
+      "jenisTabel": "filament",
+      "rekor": 5,
+      "kosong": false,
+      "file": "images/sales-orders.png",
+      "status": "OK"
+    },
+    {
+      "group": "Penjualan",
+      "label": "PO Customer",
+      "path": "/admin/customer-purchase-orders",
+      "jenisTabel": "tanpa-tabel",
+      "rekor": 0,
+      "kosong": false,
+      "file": "images/customer-purchase-orders.png",
+      "status": "OK"
+    },
+    {
+      "group": "Perencanaan & Produksi",
+      "label": "Laporan Produksi",
+      "path": "/admin/production-logs",
+      "jenisTabel": "filament",
+      "rekor": 3,
+      "kosong": false,
+      "file": "images/production-logs.png",
+      "status": "OK"
+    },
+    {
+      "group": "Perencanaan & Produksi",
+      "label": "SPK / Work Order",
+      "path": "/admin/work-orders",
+      "jenisTabel": "filament",
+      "rekor": 4,
+      "kosong": false,
+      "file": "images/work-orders.png",
+      "status": "OK"
+    },
+    {
+      "group": "Perencanaan & Produksi",
+      "label": "OEE Produksi",
+      "path": "/admin/oee-report",
+      "jenisTabel": "custom",
+      "rekor": 2,
+      "kosong": false,
+      "file": "images/oee-report.png",
+      "status": "OK"
+    },
+    {
+      "group": "Perencanaan & Produksi",
+      "label": "Rekap Produksi",
+      "path": "/admin/production-report",
+      "jenisTabel": "custom",
+      "rekor": 2,
+      "kosong": false,
+      "file": "images/production-report.png",
+      "status": "OK"
+    },
+    {
+      "group": "Perencanaan & Produksi",
+      "label": "Analisa Downtime",
+      "path": "/admin/downtime-report",
+      "jenisTabel": "custom",
+      "rekor": 1,
+      "kosong": false,
+      "file": "images/downtime-report.png",
+      "status": "OK"
+    },
+    {
+      "group": "Perencanaan & Produksi",
+      "label": "Lacak Batch",
+      "path": "/admin/traceability",
+      "jenisTabel": "tanpa-tabel",
+      "rekor": 0,
+      "kosong": false,
+      "file": "images/traceability.png",
+      "status": "OK"
+    },
+    {
+      "group": "Perencanaan & Produksi",
+      "label": "Simulasi Kapasitas",
+      "path": "/admin/capacity-simulator",
+      "jenisTabel": "custom",
+      "rekor": 13,
+      "kosong": false,
+      "file": "images/capacity-simulator.png",
+      "status": "OK"
+    },
+    {
+      "group": "Perencanaan & Produksi",
+      "label": "Kalkulator Produksi",
+      "path": "/admin/production-calculator",
+      "jenisTabel": "custom",
+      "rekor": 6,
+      "kosong": false,
+      "file": "images/production-calculator.png",
+      "status": "OK"
+    },
+    {
+      "group": "Perencanaan & Produksi",
+      "label": "Form Press BS",
+      "path": "/admin/press-bs-forms",
+      "jenisTabel": "custom",
+      "rekor": 2,
+      "kosong": false,
+      "file": "images/form-press-bs.png",
+      "status": "OK"
+    },
+    {
+      "group": "Perencanaan & Produksi",
+      "label": "Laporan Press BS",
+      "path": "/admin/press-bs-report",
+      "jenisTabel": "custom",
+      "rekor": 2,
+      "kosong": false,
+      "file": "images/press-bs-report.png",
+      "status": "OK"
+    },
+    {
+      "group": "Gudang & Logistik",
+      "label": "Surat Jalan (DO)",
+      "path": "/admin/delivery-orders",
+      "jenisTabel": "filament",
+      "rekor": 4,
+      "kosong": false,
+      "file": "images/delivery-orders.png",
+      "status": "OK"
+    },
+    {
+      "group": "Gudang & Logistik",
+      "label": "Kartu Stok (Ledger)",
+      "path": "/admin/stock-movements",
+      "jenisTabel": "filament",
+      "rekor": 10,
+      "kosong": false,
+      "file": "images/stock-movements.png",
+      "status": "OK"
+    },
+    {
+      "group": "Gudang & Logistik",
+      "label": "Stok Barang Jadi",
+      "path": "/admin/finished-goods-stock",
+      "jenisTabel": "custom",
+      "rekor": 3,
+      "kosong": false,
+      "file": "images/finished-goods-stock.png",
+      "status": "OK"
+    },
+    {
+      "group": "Pengadaan",
+      "label": "Penerimaan Barang",
+      "path": "/admin/goods-receipts",
+      "jenisTabel": "tanpa-tabel",
+      "rekor": 0,
+      "kosong": false,
+      "file": "images/goods-receipts.png",
+      "status": "OK"
+    },
+    {
+      "group": "Pengadaan",
+      "label": "Purchase Order",
+      "path": "/admin/purchase-orders",
+      "jenisTabel": "filament",
+      "rekor": 1,
+      "kosong": false,
+      "file": "images/purchase-orders.png",
+      "status": "OK"
+    },
+    {
+      "group": "Pengadaan",
+      "label": "Memo Pengiriman",
+      "path": "/admin/supplier-delivery-memos",
+      "jenisTabel": "tanpa-tabel",
+      "rekor": 0,
+      "kosong": false,
+      "file": "images/supplier-delivery-memos.png",
+      "status": "OK"
+    },
+    {
+      "group": "Pengadaan",
+      "label": "Invoice Supplier",
+      "path": "/admin/supplier-invoices",
+      "jenisTabel": "tanpa-tabel",
+      "rekor": 0,
+      "kosong": false,
+      "file": "images/supplier-invoices.png",
+      "status": "OK"
+    },
+    {
+      "group": "Keuangan",
+      "label": "Laporan Piutang",
+      "path": "/admin/receivable-aging-report",
+      "jenisTabel": "custom",
+      "rekor": 5,
+      "kosong": false,
+      "file": "images/receivable-aging-report.png",
+      "status": "OK"
+    },
+    {
+      "group": "Keuangan",
+      "label": "Laporan Hutang",
+      "path": "/admin/payable-aging-report",
+      "jenisTabel": "custom",
+      "rekor": 5,
+      "kosong": false,
+      "file": "images/payable-aging-report.png",
+      "status": "OK"
+    },
+    {
+      "group": "Keuangan",
+      "label": "Pembayaran",
+      "path": "/admin/payments",
+      "jenisTabel": "tanpa-tabel",
+      "rekor": 0,
+      "kosong": false,
+      "file": "images/payments.png",
+      "status": "OK"
+    },
+    {
+      "group": "Pengaturan",
+      "label": "Pengguna",
+      "path": "/admin/users",
+      "jenisTabel": "filament",
+      "rekor": 10,
+      "kosong": false,
+      "file": "images/users.png",
+      "status": "OK"
+    },
+    {
+      "group": "Filament Shield",
+      "label": "Roles 7",
+      "path": "/admin/shield/roles",
+      "jenisTabel": "filament",
+      "rekor": 7,
+      "kosong": false,
+      "file": "images/shield-roles.png",
+      "status": "OK"
+    }
+  ]
+}

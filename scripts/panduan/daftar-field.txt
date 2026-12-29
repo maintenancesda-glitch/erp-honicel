@@ -1,0 +1,576 @@
+﻿
+### Pages/BatchDetail
+  - `label` ÔåÆ **Label QR 100├ù150 mm**
+
+### Pages/CapacitySimulator
+  (tidak ada field/kolom)
+
+### Pages/DowntimeReport
+  (tidak ada field/kolom)
+
+### Pages/FinishedGoodsStock
+  (tidak ada field/kolom)
+
+### Pages/HppCalculator
+  (tidak ada field/kolom)
+
+### Pages/OeeReport
+  (tidak ada field/kolom)
+
+### Pages/PayableAgingReport
+  (tidak ada field/kolom)
+
+### Pages/ProductionCalculator
+  (tidak ada field/kolom)
+
+### Pages/ProductionReport
+  (tidak ada field/kolom)
+
+### Pages/ReceivableAgingReport
+  (tidak ada field/kolom)
+
+### Pages/Traceability
+  (tidak ada field/kolom)
+
+### Resources/CoreCellFactorResource
+  - `Geometri Cell`
+  - `code` ÔåÆ **Kode Cell** *(wajib)* ÔÇö Contoh: AAA, AA, AL, AB, BL, CL, DL, EL, FL
+  - `cell_size_mm` ÔåÆ **Ukuran Cell (mm)** *(wajib)*
+  - `alpha_deg` ÔåÆ **Alpha (derajat)** *(wajib)*
+  - `b_factor` ÔåÆ **Faktor b** *(wajib)*
+  - `f_factor` ÔåÆ **Faktor f** *(wajib)*
+  - `core_density_factor` ÔåÆ **Faktor Densitas Core** (default: 1)
+  - `paper_gsm` ÔåÆ **GSM Kertas (opsional)**
+  - `pipe_label` ÔåÆ **Pipa Mesin**
+  - `is_active` ÔåÆ **Aktif** (default: true)
+  - `code` ÔåÆ **Kode**
+  - `cell_size_mm` ÔåÆ **Cell (mm)**
+  - `b_factor` ÔåÆ **b**
+  - `f_factor` ÔåÆ **f**
+  - `alpha_deg` ÔåÆ **Alpha**
+  - `pipe_label` ÔåÆ **Pipa**
+
+### Resources/CustomerPurchaseOrderResource
+  - `Data PO Customer`
+  - `number` ÔåÆ **No. PO Customer** *(wajib)*
+  - `customer_id` ÔåÆ **Customer** *(wajib)*
+  - `order_date` ÔåÆ **Tanggal Masuk PO** *(wajib)* (default: now()
+  - `requested_delivery_date` ÔåÆ **Tanggal Kirim Diminta**
+  - `status` ÔåÆ **Status Progress PO** *(wajib)* (default: PENDING) ÔÇö Status dihitung otomatis dari produksi & pengiriman. Pilih hanya Hold/Cancel untuk pengecualian manual.
+  - `sales_name` ÔåÆ **Sales**
+  - `pic_name` ÔåÆ **PIC Customer**
+  - `pic_phone` ÔåÆ **No. HP PIC**
+  - `notes` ÔåÆ **Catatan PO**
+  - `items` ÔåÆ **Item PO & Spesifikasi**
+  - `description` ÔåÆ **Deskripsi Barang** *(wajib)*
+  - `product_id` ÔåÆ **Produk (opsional)**
+  - `item_type` ÔåÆ **Jenis Barang** *(wajib)* (default: HONEYCOMB)
+  - `cell_code` ÔåÆ **Kode Cell**
+  - `length_mm` ÔåÆ **Panjang (mm)** (default: 0)
+  - `width_mm` ÔåÆ **Lebar (mm)** (default: 0)
+  - `thickness_mm` ÔåÆ **Tebal (mm)** (default: 0)
+  - `quantity` ÔåÆ **Qty PO** *(wajib)* (default: 1)
+  - `unit` ÔåÆ **Satuan** *(wajib)* (default: PCS)
+  - `delivered_quantity` ÔåÆ **Sudah Terkirim (dari Surat Jalan)** (default: 0) ÔÇö Otomatis dihitung dari akumulasi Surat Jalan.
+  - `unit_price` ÔåÆ **Harga Satuan (Rp)** (default: 0)
+  - `subtotal` ÔåÆ **Subtotal (Rp)**
+  - `Ringkasan PO`
+  - `total_preview` ÔåÆ **Total Nilai PO**
+  - `remaining_preview` ÔåÆ **Sisa Belum Terkirim**
+  - `status_note` ÔåÆ **Alur**
+  - `customer.name` ÔåÆ **Customer**
+  - `order_date` ÔåÆ **Masuk**
+  - `requested_delivery_date` ÔåÆ **Diminta Kirim**
+  - `items_count` ÔåÆ **Item**
+  - `qty_po` ÔåÆ **Qty PO**
+  - `progres_produksi` ÔåÆ **Progres Produksi**
+  - `progres_kirim` ÔåÆ **Progres Kirim**
+  - `sisa` ÔåÆ **Sisa Kirim**
+  - `sisa_produksi` ÔåÆ **Sisa Produksi**
+  - `total` ÔåÆ **Nilai PO**
+  - `status` ÔåÆ **Status Progress**
+  - `fulfillment_status` ÔåÆ **Pengiriman**
+  - `salesOrders.number` ÔåÆ **Sales Order**
+  - `fulfillment_status` ÔåÆ **Status Pengiriman**
+  - `stock_status` ÔåÆ **Alokasi Stok**
+  - `status` ÔåÆ **Status Operasional**
+  - `view` ÔåÆ **Detail**
+  - `pdf` ÔåÆ **PDF**
+  - `sales_order` ÔåÆ **Buat Sales Order**
+  - `sync_status` ÔåÆ **Sync Status**
+
+### Resources/CustomerResource
+  - `code` ÔåÆ **Kode Customer** *(wajib)*
+  - `name` ÔåÆ **Nama Customer** *(wajib)*
+  - `npwp` ÔåÆ **NPWP**
+  - `payment_term_days` ÔåÆ **Termin Pembayaran (hari)** (default: 30)
+  - `phone` ÔåÆ **Telepon**
+  - `email` ÔåÆ **Email**
+  - `address` ÔåÆ **Alamat**
+  - `shipping_address` ÔåÆ **Alamat Pengiriman**
+  - `is_active` ÔåÆ **Aktif** (default: true)
+  - `code` ÔåÆ **Kode**
+  - `name` ÔåÆ **Nama**
+  - `payment_term_days` ÔåÆ **TOP (hari)**
+
+### Resources/DeliveryOrderResource
+  - `Data Pengiriman`
+  - `number` ÔåÆ **No. Surat Jalan** *(wajib)*
+  - `customer_purchase_order_id` ÔåÆ **PO Customer**
+  - `sales_order_id` ÔåÆ **Sales Order**
+  - `customer_id` ÔåÆ **Customer** *(wajib)*
+  - `delivery_date` ÔåÆ **Tanggal Kirim** *(wajib)* (default: now()
+  - `vehicle_number` ÔåÆ **No. Kendaraan**
+  - `vehicle_type` ÔåÆ **Jenis Kendaraan**
+  - `driver_name` ÔåÆ **Nama Driver**
+  - `total_weight_kg` ÔåÆ **Total Berat Muatan (kg)** (default: 0)
+  - `notes` ÔåÆ **Catatan**
+  - `items` ÔåÆ **Item Dikirim**
+  - `sales_order_item_id` ÔåÆ **Item Sales Order**
+  - `description` ÔåÆ **Deskripsi**
+  - `product_id`
+  - `quantity` ÔåÆ **Qty Kirim** *(wajib)*
+  - `weight_kg` ÔåÆ **Berat (kg)** *(wajib)* (default: 0)
+  - `number` ÔåÆ **No. SJ**
+  - `customer.name` ÔåÆ **Customer**
+  - `customerPurchaseOrder.number` ÔåÆ **PO Customer**
+  - `delivery_date` ÔåÆ **Tanggal**
+  - `vehicle_number` ÔåÆ **Kendaraan**
+  - `vehicle_type` ÔåÆ **Jenis**
+  - `total_weight_kg` ÔåÆ **Muatan (kg)**
+  - `status`
+  - `post` ÔåÆ **Kirim & Potong Stok**
+  - `pdf` ÔåÆ **Cetak SJ**
+
+### Resources/GoodsReceiptResource
+  - `Data Penerimaan`
+  - `number` ÔåÆ **No. Penerimaan** *(wajib)*
+  - `purchase_order_id` ÔåÆ **Purchase Order**
+  - `supplier_delivery_memo_id` ÔåÆ **Memo Pengiriman** ÔÇö Opsional. Pilih memo agar realisasi pengiriman supplier tercatat pada memo.
+  - `receipt_date` ÔåÆ **Tanggal Terima** *(wajib)* (default: now()
+  - `notes` ÔåÆ **Catatan**
+  - `items` ÔåÆ **Item Diterima**
+  - `purchase_order_item_id`
+  - `supplier_delivery_memo_item_id`
+  - `qty_ordered`
+  - `material_id` ÔåÆ **Material** *(wajib)* ÔÇö Boleh diganti bila barang datang tidak sesuai PO (isi jenis selisih Substitusi).
+  - `quantity` ÔåÆ **Qty Diterima (baik)** *(wajib)*
+  - `qty_reject` ÔåÆ **Qty Rusak/Reject** (default: 0) ÔÇö Tidak masuk stok; tetap dicatat sebagai selisih.
+  - `unit_price` ÔåÆ **Harga Satuan**
+  - `weight_kg` ÔåÆ **Berat (kg)** (default: 0)
+  - `discrepancy_type` ÔåÆ **Jenis Selisih**
+  - `discrepancy_reason` ÔåÆ **Alasan / Catatan Selisih** *(wajib)*
+  - `purchaseOrder.number` ÔåÆ **PO**
+  - `supplierDeliveryMemo.number` ÔåÆ **Memo**
+  - `receipt_date` ÔåÆ **Tanggal**
+  - `items_count` ÔåÆ **Item**
+  - `status`
+  - `post` ÔåÆ **Posting Stok**
+
+### Resources/InvoiceResource
+  - `Data Invoice`
+  - `number` ÔåÆ **No. Invoice** *(wajib)*
+  - `customer_id` ÔåÆ **Customer** *(wajib)*
+  - `delivery_order_id` ÔåÆ **Surat Jalan**
+  - `invoice_date` ÔåÆ **Tanggal Invoice** *(wajib)* (default: now()
+  - `due_date` ÔåÆ **Jatuh Tempo** ÔÇö Otomatis: tanggal invoice + termin customer (bisa diubah).
+  - `status` ÔåÆ **Status** *(wajib)* (default: UNPAID)
+  - `subtotal` ÔåÆ **Subtotal** (default: 0)
+  - `tax_percentage` ÔåÆ **PPN (%)** (default: 11)
+  - `total` ÔåÆ **Total** (default: 0)
+  - `notes` ÔåÆ **Catatan**
+  - `customer.name` ÔåÆ **Customer**
+  - `invoice_date` ÔåÆ **Tanggal**
+  - `status`
+  - `overdue` ÔåÆ **Lewat Jatuh Tempo**
+  - `pdf` ÔåÆ **Cetak**
+
+### Resources/MachinePartResource
+  - `name` ÔåÆ **Nama Part** *(wajib)*
+  - `code` ÔåÆ **Kode Part**
+  - `production_line_id` ÔåÆ **Lini Produksi**
+  - `is_active` ÔåÆ **Aktif** (default: true)
+  - `notes` ÔåÆ **Catatan**
+  - `code` ÔåÆ **Kode**
+  - `productionLine.name` ÔåÆ **Lini**
+
+### Resources/MachineResource
+  - `code` ÔåÆ **Kode Mesin** *(wajib)*
+  - `name` ÔåÆ **Nama Mesin** *(wajib)*
+  - `production_line_id` ÔåÆ **Lini Produksi**
+  - `process_type` ÔåÆ **Jenis Proses** *(wajib)*
+  - `capacity_per_hour` ÔåÆ **Kapasitas/Jam** (default: 0)
+  - `standard_sdm` ÔåÆ **SDM Standar** (default: 1)
+  - `is_active` ÔåÆ **Aktif** (default: true)
+  - `notes` ÔåÆ **Catatan**
+  - `code` ÔåÆ **Kode**
+  - `name` ÔåÆ **Mesin**
+  - `productionLine.name` ÔåÆ **Lini**
+  - `process_type` ÔåÆ **Proses**
+  - `standard_sdm` ÔåÆ **SDM**
+
+### Resources/MaterialResource
+  - `Identitas Material`
+  - `sku` ÔåÆ **SKU** *(wajib)*
+  - `name` ÔåÆ **Nama Material** *(wajib)*
+  - `category` ÔåÆ **Kategori** *(wajib)*
+  - `paper_type` ÔåÆ **Tipe Kertas**
+  - `unit_id` ÔåÆ **Satuan** *(wajib)*
+  - `Spesifikasi Teknis Kertas`
+  - `gsm` ÔåÆ **GSM**
+  - `caliper_mm` ÔåÆ **Caliper (mm)**
+  - `d_alpha` ÔåÆ **Delta Alpha (derajat)**
+  - `k_factor` ÔåÆ **Faktor K** (default: 1)
+  - `roll_width_mm` ÔåÆ **Lebar Roll (mm)**
+  - `Stok & Harga`
+  - `min_stock` ÔåÆ **Stok Minimum** (default: 0)
+  - `last_purchase_price` ÔåÆ **Harga Beli Terakhir (Rp)** (default: 0)
+  - `avg_price` ÔåÆ **Harga Rata-rata (Rp)** (default: 0)
+  - `is_active` ÔåÆ **Aktif** (default: true)
+  - `name` ÔåÆ **Nama**
+  - `paper_type` ÔåÆ **Tipe**
+  - `unit.code` ÔåÆ **Satuan**
+  - `rolls_count` ÔåÆ **Jumlah Roll**
+  - `stock_weight_kg` ÔåÆ **Stok (kg)**
+  - `avg_price` ÔåÆ **Harga/kg**
+  - `is_active` ÔåÆ **Status Aktif** (default: true)
+  - `adjustStock` ÔåÆ **Opname Stok**
+  - `qty` ÔåÆ **Qty Koreksi (boleh minus)** *(wajib)*
+  - `weight_kg` ÔåÆ **Berat Koreksi (kg)**
+  - `notes` ÔåÆ **Catatan**
+
+### Resources/MaterialRollResource
+  - `Identitas Roll`
+  - `material_id` ÔåÆ **Jenis Kertas** *(wajib)*
+  - `roll_code` ÔåÆ **Kode Roll** *(wajib)* ÔÇö Kode roll unik, contoh: R-2412-001
+  - `status` ÔåÆ **Status** *(wajib)* (default: AVAILABLE)
+  - `Berat & Dimensi`
+  - `initial_weight_kg` ÔåÆ **Berat Awal (kg)** *(wajib)*
+  - `current_weight_kg` ÔåÆ **Sisa Berat (kg)** *(wajib)*
+  - `width_mm` ÔåÆ **Lebar (mm)**
+  - `material.name` ÔåÆ **Jenis Kertas**
+  - `material.paper_type` ÔåÆ **Tipe**
+  - `material.gsm` ÔåÆ **GSM**
+  - `current_weight_kg` ÔåÆ **Sisa (kg)**
+  - `paper_type` ÔåÆ **Tipe Kertas**
+
+### Resources/PaymentResource
+  - `payment_number` ÔåÆ **No. Bayar**
+  - `payment_date` ÔåÆ **Tanggal**
+  - `payableNumber` ÔåÆ **Dokumen**
+  - `partyName` ÔåÆ **Pihak**
+  - `kind` ÔåÆ **Jenis**
+  - `amount` ÔåÆ **Jumlah**
+  - `method` ÔåÆ **Metode**
+  - `reference_number` ÔåÆ **No. Bukti**
+  - `creator.name` ÔåÆ **Petugas**
+  - `payment_date` ÔåÆ **Periode Tanggal**
+  - `from` ÔåÆ **Dari**
+  - `until` ÔåÆ **Sampai**
+
+### Resources/ProductResource
+  - `Identitas Produk`
+  - `sku` ÔåÆ **SKU** *(wajib)*
+  - `name` ÔåÆ **Nama Produk** *(wajib)*
+  - `category` ÔåÆ **Kategori** *(wajib)*
+  - `unit_id` ÔåÆ **Satuan** *(wajib)*
+  - `is_active` ÔåÆ **Aktif** (default: true)
+  - `Spesifikasi Standar`
+  - `length_mm` ÔåÆ **Panjang (mm)**
+  - `width_mm` ÔåÆ **Lebar (mm)**
+  - `thickness_mm` ÔåÆ **Tebal (mm)**
+  - `cell_size_mm` ÔåÆ **Ukuran Cell (mm)**
+  - `standard_weight_kg` ÔåÆ **Berat Standar (kg)**
+  - `std_selling_price` ÔåÆ **Harga Jual Standar (Rp)**
+  - `name` ÔåÆ **Nama**
+  - `unit.code` ÔåÆ **Satuan**
+  - `length_mm` ÔåÆ **P (mm)**
+  - `width_mm` ÔåÆ **L (mm)**
+  - `thickness_mm` ÔåÆ **T (mm)**
+  - `std_selling_price` ÔåÆ **Harga Jual**
+
+### Resources/ProductionLineResource
+  - `Identitas Lini`
+  - `code` ÔåÆ **Kode Lini** *(wajib)*
+  - `name` ÔåÆ **Nama Lini** *(wajib)*
+  - `process_type` ÔåÆ **Jenis Proses** *(wajib)*
+  - `standard_sdm` ÔåÆ **Jumlah SDM Standar** (default: 1) ÔÇö Termasuk 1 Kepala Regu/Leader.
+  - `is_active` ÔåÆ **Aktif** (default: true)
+  - `Kapasitas & Shift (24 Jam)`
+  - `speed_min` ÔåÆ **Kecepatan Min** (default: 0)
+  - `speed_avg` ÔåÆ **Kecepatan Rata-rata** (default: 0)
+  - `speed_max` ÔåÆ **Kecepatan Max** (default: 0)
+  - `efficiency_pct` ÔåÆ **Efisiensi (%)** (default: 80)
+  - `hours_per_day` ÔåÆ **Jam Operasional/Hari** (default: 8)
+  - `Biaya Mesin`
+  - `opex_per_hour` ÔåÆ **OPEX Mesin (Rp/jam)** (default: 0)
+  - `capex_per_hour` ÔåÆ **CAPEX/Depresiasi (Rp/jam)** (default: 0)
+  - `code` ÔåÆ **Kode**
+  - `process_type` ÔåÆ **Proses**
+  - `standard_sdm` ÔåÆ **SDM**
+  - `speed_avg` ÔåÆ **Kecepatan**
+  - `efficiency_pct` ÔåÆ **Efisiensi %**
+  - `hours_per_day` ÔåÆ **Jam/Hari**
+
+### Resources/ProductionLogResource
+  - `Laporan Shift`
+  - `work_order_id` ÔåÆ **SPK** *(wajib)*
+  - `log_date` ÔåÆ **Tanggal** *(wajib)* (default: now()
+  - `shift` ÔåÆ **Shift** *(wajib)* (default: SHIFT_1)
+  - `leader_name` ÔåÆ **Nama Kepala Regu / Leader** *(wajib)*
+  - `machine_name` ÔåÆ **Mesin / Lini**
+  - `downtime_minutes` ÔåÆ **Downtime (menit)** (default: 0)
+  - `run_minutes` ÔåÆ **Waktu Jalan Mesin (menit)** ÔÇö Waktu mesin benar-benar berjalan pada shift ini. Kosongkan bila tidak dicatat ÔÇö OEE memakai 480 menit ÔêÆ downtime.
+  - `downtime_category` ÔåÆ **Kategori Kendala** *(wajib)* ÔÇö Wajib dipilih bila downtime lebih dari 0 menit, kecuali rincian kejadian di bawah sudah diisi.
+  - `Rincian Kejadian Downtime (opsional)`
+  - `downtimeEvents` ÔåÆ **Kejadian**
+  - `started_at` ÔåÆ **Jam Mulai**
+  - `minutes` ÔåÆ **Menit** *(wajib)*
+  - `category` ÔåÆ **Kategori** *(wajib)*
+  - `machine_part_id` ÔåÆ **Part Mesin** ÔÇö Daftar part ada di Master Data ÔåÆ Part Mesin.
+  - `cause_detail` ÔåÆ **Keterangan**
+  - `spk_summary` ÔåÆ **Informasi SPK Terpilih**
+  - `Spesifikasi Ukuran & Material`
+  - `Hasil Produksi & Waste (kg)`
+  - `good_qty` *(wajib)*
+  - `reject_qty` (default: 0)
+  - `good_weight_kg` ÔåÆ **Berat FG (kg)** *(wajib)* ÔÇö Diisi manual sesuai berat aktual hasil timbangan operator.
+  - `setup_weight_kg` ÔåÆ **Waste Setup (kg)** (default: 0)
+  - `trim_weight_kg` ÔåÆ **Waste Trim (kg)** (default: 0)
+  - `reject_weight_kg` ÔåÆ **Waste BS / Reject (kg)** (default: 0)
+  - `Pemakaian Bahan Aktual`
+  - `core_paper_used_kg` (default: 0)
+  - `skin_paper_used_kg` (default: 0)
+  - `glue_used_kg` ÔåÆ **Lem Dipakai (kg)** (default: 0)
+  - `issue_notes` ÔåÆ **Kendala / Catatan**
+  - `mass_balance_banner` ÔåÆ **Neraca Massa (Mass Balance)**
+  - `diff_reason` ÔåÆ **Alasan Selisih (wajib bila selisih > 5%)**
+  - `machine_data.slitting_cuts` ÔåÆ **Rincian Hasil Potongan Slitting** ÔÇö Satu roll jumbo bisa dipotong menjadi beberapa ukuran lebar untuk stok bahan baku Mesin Siku.
+  - `width_mm` ÔåÆ **Lebar Potong (mm)** *(wajib)*
+  - `qty_roll` ÔåÆ **Jumlah Roll** (default: 0)
+  - `weight_kg` ÔåÆ **Berat (kg)** (default: 0)
+  - `slitting_cuts_summary` ÔåÆ **Total Hasil Potongan**
+  - `batch_number` ÔåÆ **Batch**
+  - `workOrder.number` ÔåÆ **SPK**
+  - `leader_name` ÔåÆ **Leader**
+  - `good_qty` ÔåÆ **FG**
+  - `reject_qty` ÔåÆ **Reject**
+  - `waste` ÔåÆ **Total Waste (kg)**
+  - `downtime_category` ÔåÆ **Kategori Downtime**
+  - `status` ÔåÆ **Status**
+  - `label` ÔåÆ **Label QR**
+  - `pdf` ÔåÆ **Cetak PDF**
+  - `post` ÔåÆ **Posting**
+
+### Resources/PurchaseOrderResource
+  - `Data PO`
+  - `number` ÔåÆ **No. PO** *(wajib)*
+  - `supplier_id` ÔåÆ **Supplier** *(wajib)*
+  - `order_date` ÔåÆ **Tanggal PO** *(wajib)* (default: now()
+  - `expected_date` ÔåÆ **Perkiraan Datang**
+  - `status` ÔåÆ **Status** *(wajib)* (default: ORDERED)
+  - `total` ÔåÆ **Total (Rp)**
+  - `notes` ÔåÆ **Catatan**
+  - `items` ÔåÆ **Item Pembelian**
+  - `material_id` ÔåÆ **Material** *(wajib)*
+  - `quantity` ÔåÆ **Qty** *(wajib)*
+  - `unit_price` ÔåÆ **Harga Satuan (Rp)**
+  - `subtotal` ÔåÆ **Subtotal**
+  - `supplier.name` ÔåÆ **Supplier**
+  - `order_date` ÔåÆ **Tanggal**
+  - `items_count` ÔåÆ **Item**
+  - `total` ÔåÆ **Total**
+  - `close` ÔåÆ **Tutup Sisa PO**
+  - `reason` ÔåÆ **Alasan penutupan**
+  - `pdf` ÔåÆ **PDF**
+
+### Resources/QuotationResource
+  - `Data Quotation`
+  - `number` ÔåÆ **No. Quotation** *(wajib)*
+  - `customer_id` ÔåÆ **Customer** *(wajib)*
+  - `quote_date` ÔåÆ **Tanggal** *(wajib)* (default: now()
+  - `valid_until` ÔåÆ **Berlaku Sampai** (default: now()
+  - `status` ÔåÆ **Status** *(wajib)* (default: DRAFT)
+  - `discount_percentage` ÔåÆ **Diskon (%)** (default: 0)
+  - `tax_percentage` ÔåÆ **PPN (%)** (default: 11)
+  - `notes` ÔåÆ **Catatan**
+  - `items` ÔåÆ **Item & Spesifikasi Teknis**
+  - `description` ÔåÆ **Deskripsi** *(wajib)* ÔÇö Terisi otomatis dari spesifikasi di bawah (masih bisa diubah manual).
+  - `product_category` ÔåÆ **Kategori Produk** *(wajib)* (default: BOARD)
+  - `product_id` ÔåÆ **Produk (opsional)**
+  - `cell_code` ÔåÆ **Kode Cell** (default: BL)
+  - `cell_size_mm` ÔåÆ **Ukuran Cell (mm)**
+  - `length_mm` ÔåÆ **Panjang (mm)** *(wajib)*
+  - `width_mm` ÔåÆ **Lebar (mm)** *(wajib)*
+  - `thickness_mm` ÔåÆ **Tebal (mm)** *(wajib)*
+  - `roll_width_mm` ÔåÆ **Lebar Roll (mm)** (default: 1300)
+  - `core_paper_material_id` *(wajib)*
+  - `top_paper_material_id`
+  - `bottom_paper_material_id` ÔåÆ **Kertas Bawah (Bottom)**
+  - `glue_material_id` ÔåÆ **Lem**
+  - `quantity` ÔåÆ **Qty** *(wajib)* (default: 1)
+  - `unit` ÔåÆ **Satuan** (default: PCS)
+  - `waste_percentage` ÔåÆ **Waste (%)** (default: 10)
+  - `component_per_set` ÔåÆ **Komponen/Set** (default: 1)
+  - `side_a_mm` ÔåÆ **Sisi A (mm)** (default: 50)
+  - `side_b_mm` ÔåÆ **Sisi B (mm)** (default: 50)
+  - `calc_preview` ÔåÆ **Hasil Kalkulasi Otomatis**
+  - `est_core_weight_kg` ÔåÆ **Berat Core (kg)**
+  - `est_skin_weight_kg` ÔåÆ **Berat Skin (kg)**
+  - `est_glue_weight_kg` ÔåÆ **Berat Lem (kg)**
+  - `est_total_weight_kg` ÔåÆ **Total Berat (kg)**
+  - `est_man_hours` ÔåÆ **Man-Hours**
+  - `est_lead_time_hours` ÔåÆ **Lead Time (jam)**
+  - `est_hpp_per_pcs` ÔåÆ **HPP/Unit (Rp)**
+  - `margin_percentage` ÔåÆ **Margin (%)** (default: 25)
+  - `selling_price_per_pcs` ÔåÆ **Harga Jual/Unit (Rp)**
+  - `subtotal` ÔåÆ **Subtotal (Rp)**
+  - `Ringkasan Nilai`
+  - `total_weight` ÔåÆ **Total Tonase**
+  - `total` ÔåÆ **Total + PPN (Rp)** (default: 0)
+  - `customer.name` ÔåÆ **Customer**
+  - `items_count` ÔåÆ **Item**
+  - `total_weight` ÔåÆ **Tonase (kg)**
+  - `total` ÔåÆ **Total**
+  - `pdf` ÔåÆ **PDF**
+  - `convert` ÔåÆ **Jadikan SO**
+
+### Resources/SalesOrderResource
+  - `Data Pesanan`
+  - `number` ÔåÆ **No. SO** *(wajib)*
+  - `customer_id` ÔåÆ **Customer** *(wajib)*
+  - `quotation_id` ÔåÆ **Dari Quotation**
+  - `order_date` ÔåÆ **Tanggal Order** *(wajib)*
+  - `delivery_date` ÔåÆ **Target Kirim**
+  - `status` ÔåÆ **Status** *(wajib)* (default: CONFIRMED)
+  - `total` ÔåÆ **Total (Rp)**
+  - `notes` ÔåÆ **Catatan**
+  - `customer.name` ÔåÆ **Customer**
+  - `order_date` ÔåÆ **Tanggal**
+  - `items_count` ÔåÆ **Item**
+  - `total_weight` ÔåÆ **Tonase (kg)**
+  - `production_progress` ÔåÆ **Progres Produksi**
+  - `total` ÔåÆ **Nilai**
+
+### Resources/StockMovementResource
+  - `item_type` ÔåÆ **Jenis Item** *(wajib)*
+  - `item_id` ÔåÆ **ID Item** *(wajib)*
+  - `type` ÔåÆ **Tipe Mutasi** *(wajib)*
+  - `qty` ÔåÆ **Qty** *(wajib)*
+  - `weight_kg` ÔåÆ **Berat (kg)**
+  - `reference_type` ÔåÆ **Referensi**
+  - `reference_id` ÔåÆ **ID Referensi**
+  - `notes` ÔåÆ **Catatan**
+  - `created_at` ÔåÆ **Waktu**
+  - `item_type` ÔåÆ **Jenis**
+  - `item_label` ÔåÆ **Item**
+  - `type` ÔåÆ **Tipe**
+  - `reference_type` ÔåÆ **Ref.**
+  - `reference_id` ÔåÆ **ID Ref.**
+  - `created_at`
+  - `from` ÔåÆ **Dari**
+  - `until` ÔåÆ **Sampai**
+
+### Resources/SupplierDeliveryMemoResource
+  - `Data Memo`
+  - `number` ÔåÆ **No. Memo** *(wajib)*
+  - `purchase_order_id` ÔåÆ **Purchase Order** *(wajib)* ÔÇö Berisi PO berstatus Dipesan atau Diterima Sebagian yang memiliki material Paper Roll. PO berstatus Draft belum bisa dibuatkan memo ÔÇö ubah du
+  - `memo_date` ÔåÆ **Tanggal Memo** *(wajib)* (default: now()
+  - `requested_delivery_date` ÔåÆ **Tanggal Diminta Datang**
+  - `pic_name` ÔåÆ **PIC Supplier**
+  - `pic_phone` ÔåÆ **Telepon PIC**
+  - `vehicle_info` ÔåÆ **Info Armada** ÔÇö Contoh: truk engkel, plat nomor, jam datang.
+  - `delivery_address` ÔåÆ **Alamat Kirim** (default: self::DELIVERY_ADDRESS)
+  - `notes` ÔåÆ **Instruksi ke Supplier**
+  - `items` ÔåÆ **Item Diminta (Paper Roll)**
+  - `purchase_order_item_id`
+  - `material_id` ÔåÆ **Material** *(wajib)*
+  - `quantity` ÔåÆ **Qty Diminta** *(wajib)*
+  - `notes` ÔåÆ **Catatan**
+  - `supplier.name` ÔåÆ **Supplier**
+  - `purchaseOrder.number` ÔåÆ **PO**
+  - `memo_date` ÔåÆ **Tanggal**
+  - `requested_delivery_date` ÔåÆ **Diminta Datang**
+  - `items_count` ÔåÆ **Item**
+  - `requested_quantity` ÔåÆ **Qty Diminta**
+  - `received_quantity` ÔåÆ **Diterima**
+  - `progress` ÔåÆ **Realisasi**
+  - `status` ÔåÆ **Status**
+  - `send` ÔåÆ **Kirim**
+  - `close` ÔåÆ **Tutup**
+  - `reason` ÔåÆ **Alasan penutupan**
+  - `cancel` ÔåÆ **Batal**
+  - `reason` ÔåÆ **Alasan pembatalan** *(wajib)*
+  - `pdf` ÔåÆ **PDF**
+
+### Resources/SupplierInvoiceResource
+  - `Data Tagihan Supplier`
+  - `number` ÔåÆ **No. Tagihan** *(wajib)*
+  - `supplier_id` ÔåÆ **Supplier** *(wajib)*
+  - `purchase_order_id` ÔåÆ **PO Terkait**
+  - `invoice_date` ÔåÆ **Tanggal Tagihan** *(wajib)* (default: now()
+  - `payment_term` ÔåÆ **Termin (TOP)** ÔÇö Termin bawaan dari master supplier, bisa diubah manual di kolom Jatuh Tempo.
+  - `due_date` ÔåÆ **Jatuh Tempo** ÔÇö Otomatis: tanggal tagihan + termin supplier.
+  - `subtotal` ÔåÆ **Subtotal** (default: 0)
+  - `tax_percentage` ÔåÆ **PPN (%)** (default: 0)
+  - `total` ÔåÆ **Total** (default: 0)
+  - `notes` ÔåÆ **Catatan**
+  - `supplier.name` ÔåÆ **Supplier**
+  - `purchaseOrder.number` ÔåÆ **PO**
+  - `invoice_date` ÔåÆ **Tgl Tagihan**
+  - `status`
+  - `status` ÔåÆ **Status**
+
+### Resources/SupplierResource
+  - `code` ÔåÆ **Kode Supplier** *(wajib)*
+  - `name` ÔåÆ **Nama Supplier** *(wajib)*
+  - `npwp` ÔåÆ **NPWP**
+  - `payment_term_days` ÔåÆ **Termin (hari)** (default: 30)
+  - `phone` ÔåÆ **Telepon**
+  - `email` ÔåÆ **Email**
+  - `address` ÔåÆ **Alamat**
+  - `is_active` ÔåÆ **Aktif** (default: true)
+  - `code` ÔåÆ **Kode**
+  - `name` ÔåÆ **Nama**
+  - `payment_term_days` ÔåÆ **TOP (hari)**
+
+### Resources/UnitResource
+  - `code` ÔåÆ **Kode Satuan** *(wajib)*
+  - `name` ÔåÆ **Nama Satuan** *(wajib)*
+  - `code` ÔåÆ **Kode**
+  - `name` ÔåÆ **Nama**
+  - `materials_count` ÔåÆ **Jumlah Material**
+
+### Resources/UserResource
+  - `name` ÔåÆ **Nama** *(wajib)*
+  - `email` ÔåÆ **Email** *(wajib)*
+  - `password` ÔåÆ **Password** *(wajib)*
+  - `roles` ÔåÆ **Role** *(wajib)*
+  - `roles.name` ÔåÆ **Role**
+  - `created_at` ÔåÆ **Dibuat**
+
+### Resources/WorkOrderResource
+  - `Data SPK`
+  - `number` ÔåÆ **No. SPK** *(wajib)*
+  - `sales_order_item_id` ÔåÆ **Item Sales Order**
+  - `product_id` ÔåÆ **Produk Jadi**
+  - `description` ÔåÆ **Deskripsi Pekerjaan** *(wajib)* ÔÇö Terisi otomatis dari Item Sales Order yang dipilih, masih bisa diubah.
+  - `production_line_id` ÔåÆ **Lini Produksi**
+  - `target_qty` ÔåÆ **Target Produksi** *(wajib)*
+  - `unit` ÔåÆ **Satuan** *(wajib)* (default: PCS)
+  - `waste_percentage` ÔåÆ **Waste (%)** (default: 10)
+  - `scheduled_date` ÔåÆ **Tanggal Produksi** *(wajib)*
+  - `start_time` ÔåÆ **Jam Mulai (24 Jam)** (default: 08:00)
+  - `end_time` ÔåÆ **Jam Selesai (24 Jam)** (default: 16:00)
+  - `shift` ÔåÆ **Shift** *(wajib)* (default: SHIFT_2)
+  - `sdm_count` ÔåÆ **Jumlah SDM (1 Leader + Operator)** (default: 3)
+  - `status` ÔåÆ **Status** *(wajib)* (default: DRAFT) ÔÇö Status terisi otomatis dari posting Laporan Produksi: hasil di bawah target menjadi 
+  - `notes` ÔåÆ **Catatan PPIC**
+  - `description` ÔåÆ **Pekerjaan**
+  - `productionLine.name` ÔåÆ **Lini**
+  - `scheduled_date` ÔåÆ **Tanggal**
+  - `target_qty` ÔåÆ **Target**
+  - `produced_qty` ÔåÆ **Hasil**
+  - `progress` ÔåÆ **Progres**
+  - `approve` ÔåÆ **Approve**
+  - `pdf` ÔåÆ **Cetak SPK**

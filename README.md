@@ -26,28 +26,15 @@ php artisan serve
 
 Buka `http://127.0.0.1:8000/admin`.
 
-Akun hasil seeder (2 akun per role, password default: `password`):
+Akun awal dibuat oleh seeder (`php artisan migrate --seed`) — 2 akun untuk tiap
+role. **Alamat email dan password sengaja tidak dicantumkan di README**; daftar
+akun yang dibuat ada di `database/seeders/DatabaseSeeder.php`, dan akun baru bisa
+ditambah sendiri lewat menu **Pengguna** (khusus Super Admin). Segera ganti
+password bawaan setelah instalasi.
 
-| Email | Password | Role | Keterangan |
-| --- | --- | --- | --- |
-| `admin@honicel.co.id` | `password` | super_admin | Administrator utama (bisa tambah akun & atur role) |
-| `supervisor@honicel.co.id` | `password` | super_admin | Super Admin cadangan (bisa tambah akun & atur role) |
-| `marketing1@honicel.co.id` | `password` | marketing | Marketing Staff 1 |
-| `marketing2@honicel.co.id` | `password` | marketing | Marketing Staff 2 |
-| `ppic1@honicel.co.id` | `password` | ppic | PPIC Staff 1 |
-| `ppic2@honicel.co.id` | `password` | ppic | PPIC Staff 2 |
-| `produksi1@honicel.co.id` | `password` | produksi | Operator Produksi 1 |
-| `produksi2@honicel.co.id` | `password` | produksi | Operator Produksi 2 |
-| `gudang1@honicel.co.id` | `password` | gudang | Kepala Gudang 1 |
-| `gudang2@honicel.co.id` | `password` | gudang | Kepala Gudang 2 |
-| `purchasing1@honicel.co.id` | `password` | purchasing | Purchasing 1 |
-| `purchasing2@honicel.co.id` | `password` | purchasing | Purchasing 2 |
-| `manager1@honicel.co.id` | `password` | manager | Manager 1 (tidak bisa tambah akun & atur role) |
-| `manager2@honicel.co.id` | `password` | manager | Manager 2 (tidak bisa tambah akun & atur role) |
-
-> Catatan: Super Admin (`admin@honicel.co.id` / `supervisor@honicel.co.id`) memiliki akses penuh
-> termasuk menambah akun dan mengatur role. Role `manager` hanya bisa melihat dan mengoperasikan
-> modul namun tidak bisa mengelola akun maupun role.
+> Catatan: Super Admin memiliki akses penuh termasuk menambah akun dan mengatur
+> role. Role `manager` hanya bisa melihat dan mengoperasikan modul namun tidak
+> bisa mengelola akun maupun role.
 
 > Catatan lingkungan pengembangan ini: ekstensi `pdo_mysql` tidak aktif dan server MySQL tidak
 > berjalan, sehingga verifikasi lokal dilakukan dengan SQLite (`.env` lokal memakai

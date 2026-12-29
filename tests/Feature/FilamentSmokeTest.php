@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Filament\Pages\DowntimeReport;
 use App\Filament\Pages\HppCalculator;
 use App\Filament\Pages\OeeReport;
+use App\Filament\Pages\PressBsReport;
 use App\Filament\Pages\ProductionReport;
 use App\Filament\Resources\CoreCellFactorResource;
 use App\Filament\Resources\CustomerPurchaseOrderResource;
@@ -272,7 +273,7 @@ class FilamentSmokeTest extends TestCase
 
     public function test_halaman_laporan_hanya_untuk_admin_supervisor_dan_manager(): void
     {
-        $pages = [OeeReport::class, ProductionReport::class, DowntimeReport::class];
+        $pages = [OeeReport::class, ProductionReport::class, DowntimeReport::class, PressBsReport::class];
 
         foreach (['admin@honicel.co.id', 'supervisor@honicel.co.id', 'manager1@honicel.co.id'] as $email) {
             $this->actingAs(User::where('email', $email)->firstOrFail());

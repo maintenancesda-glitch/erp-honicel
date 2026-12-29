@@ -14,6 +14,14 @@ class ProductResource extends Resource
 {
     protected static ?string $model = Product::class;
 
+    /**
+     * Menu disembunyikan: master produk kini hanya *jenis* generik per
+     * kategori (dikelola otomatis). SKU + spek ukuran lengkap terbaca di
+     * halaman Stok Barang Jadi. Halaman tetap bisa dibuka langsung lewat
+     * /admin/products sebagai jaring pengaman.
+     */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $navigationIcon = 'heroicon-o-archive-box';
 
     protected static ?string $navigationGroup = 'Master Data';

@@ -9,7 +9,10 @@ use App\Models\GoodsReceipt;
 use App\Models\Invoice;
 use App\Models\Material;
 use App\Models\MaterialRoll;
+use App\Models\PressBsForm;
 use App\Models\Product;
+use App\Models\ProductionDowntimeEvent;
+use App\Models\ProductionLog;
 use App\Models\PurchaseOrder;
 use App\Models\Quotation;
 use App\Models\SalesOrder;
@@ -20,6 +23,7 @@ use App\Models\SupplierInvoice;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\WorkOrder;
+use App\Models\WorkOrderMaterial;
 use App\Services\PaymentService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,6 +53,11 @@ class KosongkanTransaksiTest extends TestCase
         'sales_orders',
         'customer_purchase_order_items',
         'customer_purchase_orders',
+        'press_bs_forms',
+        'production_downtime_events',
+        'production_logs',
+        'work_order_materials',
+        'work_orders',
     ];
 
     /** Tabel yang dijamin tetap ada. */
@@ -60,8 +69,6 @@ class KosongkanTransaksiTest extends TestCase
         'users',
         'stock_movements',
         'material_rolls',
-        'work_orders',
-        'production_logs',
     ];
 
     protected function setUp(): void
@@ -242,8 +249,9 @@ class KosongkanTransaksiTest extends TestCase
             'reference_number' => 'TRF-'.uniqid(),
         ], $me);
 
-        // --- Yang harus TETAP ada ---
-        WorkOrder::create([
+        // --- Produksi: SPK beserta bahan, laporan, dan event downtime ---
+        // Semuanya harus ikut terhapus bersama SPK.
+        $workOrder = WorkOrder::create([
             'number' => 'WO/TEST/'.uniqid(),
             'sales_order_item_id' => $soItem->id,
             'product_id' => $product->id,
@@ -253,6 +261,44 @@ class KosongkanTransaksiTest extends TestCase
             'status' => 'APPROVED',
             'created_by' => $me,
         ]);
+
+        WorkOrderMaterial::create([
+            'work_order_id' => $workOrder->id,
+            'material_id' => $material->id,
+            'planned_qty' => 50,
+            'actual_qty' => 45,
+            'unit_id' => $unit->id,
+        ]);
+
+        $log = ProductionLog::create([
+            'work_order_id' => $workOrder->id,
+            'log_date' => now()->toDateString(),
+            'shift' => 'SHIFT_1',
+            'leader_name' => 'Operator Uji',
+            'machine_name' => 'HC-1',
+            'good_qty' => 10,
+            'status' => 'POSTED',
+            'created_by' => $me,
+        ]);
+
+        ProductionDowntimeEvent::create([
+            'production_log_id' => $log->id,
+            'started_at' => '08:00:00',
+            'minutes' => 15,
+            'category' => 'Mesin & Mekanikal',
+            'cause_detail' => 'Uji downtime',
+        ]);
+
+        PressBsForm::create([
+            'log_date' => now()->toDateString(),
+            'shift' => 'SHIFT_1',
+            'machine_name' => 'Press BS 1',
+            'operator_name' => 'Operator Uji',
+            'ball_weights' => [['kg' => 100, 'note' => '']],
+            'created_by' => $me,
+        ]);
+
+        // --- Yang harus TETAP ada ---
 
         MaterialRoll::create([
             'material_id' => $material->id,
@@ -289,7 +335,7 @@ class KosongkanTransaksiTest extends TestCase
         }
     }
 
-    public function test_stok_roll_dan_produksi_tidak_disentuh(): void
+    public function test_stok_roll_dan_master_tidak_disentuh(): void
     {
         $this->isiDokumen();
 
@@ -303,14 +349,29 @@ class KosongkanTransaksiTest extends TestCase
             $this->assertSame((int) $jumlah, DB::table($tabel)->count(), "{$tabel} tidak boleh berubah.");
         }
 
-        // SPK tetap hidup, hanya tautan ke item SO-nya yang dikosongkan.
-        $workOrder = WorkOrder::firstOrFail();
-        $this->assertNull($workOrder->sales_order_item_id);
-        $this->assertSame('APPROVED', $workOrder->status);
-
         // Ledger stok tetap utuh meski dokumen rujukannya sudah tidak ada.
         $this->assertSame('App\Models\GoodsReceipt', StockMovement::firstOrFail()->reference_type);
         $this->assertSame('800.0000', (string) MaterialRoll::firstOrFail()->current_weight_kg);
+    }
+
+    public function test_spk_dan_laporan_produksi_ikut_terhapus(): void
+    {
+        $this->isiDokumen();
+
+        // Urutan anak-dulu wajib benar: production_logs punya FK NOT NULL ke
+        // work_orders (NO ACTION), jadi kalau urutannya salah transaksi gagal.
+        $this->assertGreaterThan(0, WorkOrder::count());
+        $this->assertGreaterThan(0, ProductionLog::count());
+        $this->assertGreaterThan(0, DB::table('work_order_materials')->count());
+        $this->assertGreaterThan(0, DB::table('production_downtime_events')->count());
+
+        $this->artisan('transaksi:kosongkan', ['--force' => true, '--no-backup' => true])
+            ->assertExitCode(0);
+
+        $this->assertSame(0, WorkOrder::count(), 'SPK seharusnya kosong.');
+        $this->assertSame(0, ProductionLog::count(), 'Laporan produksi seharusnya kosong.');
+        $this->assertSame(0, DB::table('work_order_materials')->count());
+        $this->assertSame(0, DB::table('production_downtime_events')->count());
     }
 
     public function test_backup_gagal_membatalkan_pengosongan(): void
@@ -331,7 +392,7 @@ class KosongkanTransaksiTest extends TestCase
         $this->isiDokumen();
 
         $this->artisan('transaksi:kosongkan', ['--no-backup' => true])
-            ->expectsConfirmation('Hapus SEMUA dokumen pembelian, penjualan, dan pembayaran?', 'no')
+            ->expectsConfirmation('Hapus SEMUA dokumen pembelian, penjualan, pembayaran, SPK, dan laporan produksi?', 'no')
             ->assertExitCode(1);
 
         foreach (self::DOKUMEN as $tabel) {

@@ -5,7 +5,6 @@ namespace App\Filament\Resources;
 use App\Filament\Concerns\HasGuardedDelete;
 use App\Filament\Resources\CustomerPurchaseOrderResource\Pages;
 use App\Models\CustomerPurchaseOrder;
-use App\Models\Product;
 use App\Services\CustomerPurchaseOrderStatusService;
 use App\Services\SalesOrderService;
 use Filament\Forms;
@@ -70,15 +69,6 @@ class CustomerPurchaseOrderResource extends Resource
                 ->itemLabel(fn (array $state) => ($state['description'] ?? 'Item').' — '.($state['quantity'] ?? 0).' '.($state['unit'] ?? ''))
                 ->schema([
                     Forms\Components\TextInput::make('description')->label('Deskripsi Barang')->required()->columnSpan(4),
-                    Forms\Components\Select::make('product_id')->label('Produk (opsional)')->columnSpan(2)
-                        ->relationship('product', 'name')->searchable()->preload()
-                        ->live()
-                        ->afterStateUpdated(function (?string $state, Set $set) {
-                            $unit = $state ? Product::find($state)?->unit?->code : null;
-                            if ($unit) {
-                                $set('unit', $unit);
-                            }
-                        }),
                     Forms\Components\Select::make('item_type')->label('Jenis Barang')->columnSpan(2)
                         ->options([
                             'HONEYCOMB' => 'Honeycomb (ECK)',
@@ -87,7 +77,10 @@ class CustomerPurchaseOrderResource extends Resource
                             'ASSEMBLING' => 'Assembling',
                             'CNC' => 'CNC',
                             'SIKU' => 'Siku (Angleboard)',
-                        ])->default('HONEYCOMB')->required(),
+                        ])->default('HONEYCOMB')->required()->live()
+                        ->afterStateUpdated(fn (?string $state, Set $set) => $set(
+                            'unit', static::unitForItemType($state)
+                        )),
                     Forms\Components\Select::make('cell_code')->label('Kode Cell')->columnSpan(1)
                         ->options(collect(config('honeycomb.cells'))->mapWithKeys(
                             fn ($cell) => [$cell['code'] => $cell['code']]
@@ -101,15 +94,11 @@ class CustomerPurchaseOrderResource extends Resource
                         ->afterStateUpdated(fn (Get $get, Set $set) => static::updateItemSubtotal($get, $set)),
                     Forms\Components\Select::make('unit')->label('Satuan')->columnSpan(2)
                         ->options(['PCS' => 'Pcs', 'SET' => 'Set', 'M2' => 'm²', 'METER' => 'Meter', 'LAYER' => 'Layer', 'PALLET' => 'Pallet'])
-                        ->default('PCS')->required()
-                        ->disabled(fn (Get $get) => filled($get('product_id')))
+                        ->default(fn (Get $get) => static::unitForItemType($get('item_type')))->required()
                         ->dehydrated()
-                        ->helperText(fn (Get $get) => filled($get('product_id'))
-                            ? 'Mengikuti satuan produk yang dipilih.'
-                            : 'Satuan harus sama dengan satuan produk untuk spesifikasi ini (PCS/M2 dikonversi otomatis dari dimensi).')
+                        ->helperText('Satuan stok FG mengikuti jenis produk kategorinya (PCS/M2 dikonversi otomatis dari dimensi).')
                         ->rule(fn (Get $get) => function (string $attribute, $value, \Closure $fail) use ($get) {
                             $message = app(CustomerPurchaseOrderStatusService::class)->unitValidationMessage([
-                                'product_id' => $get('product_id'),
                                 'item_type' => $get('item_type'),
                                 'cell_code' => $get('cell_code'),
                                 'length_mm' => $get('length_mm'),
@@ -155,6 +144,16 @@ class CustomerPurchaseOrderResource extends Resource
                     ->content('Setelah PO tersimpan, gunakan aksi "Buat Sales Order" agar masuk ke PPIC / produksi.'),
             ]),
         ]);
+    }
+
+    /**
+     * Satuan bawaan item mengikuti jenis barang, sama dengan satuan produk
+     * kategorinya (Honeycomb dijual per m², sisanya per pcs) supaya tidak
+     * langsung ditolak validasi satuan.
+     */
+    public static function unitForItemType(?string $itemType): string
+    {
+        return $itemType === 'HONEYCOMB' ? 'M2' : 'PCS';
     }
 
     public static function updateItemSubtotal(Get $get, Set $set): void
